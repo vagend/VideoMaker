@@ -67,6 +67,8 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
 #result video{width:100%;border-radius:6px;margin-top:14px;background:#000;max-height:50vh}
 
 .urlrow{display:flex;gap:8px}.urlrow input{flex:1}
+.lib{margin-top:8px}.lib:empty{display:none}.lib .ll{font-size:12px;opacity:.75;margin-bottom:4px}.lib .it{display:flex;gap:6px;margin-bottom:4px}.lib .it button.ld{flex:1;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lib .it button[aria-pressed=true]{border-color:#d3141d;box-shadow:0 0 0 1px #d3141d inset}.lib .items{max-height:180px;overflow:auto}
+#stRow{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 12px}#stRow p{margin:0;flex:1}
 #found{display:grid;gap:6px;margin-top:10px}
 #found button{text-align:left;min-height:52px;padding:8px 12px;border-radius:6px;border:1px solid var(--ln);background:#1d1514;color:var(--ink);font:15px/1.35 Barlow,sans-serif;cursor:pointer}
 #found button b{display:block;font-size:16px}
@@ -113,11 +115,13 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
     </nav>
 
     <div class="pane" id="p-song">
+      <div id="stRow"><p class="help" id="stNote">Checking where your files can be saved…</p><button class="btn" id="stBtn" type="button" hidden></button></div>
       <span class="lbl">Song file</span>
       <div class="btns" style="margin-top:0">
         <span class="btn pri file">Choose audio file<input type="file" id="audIn" accept="audio/*"></span>
       </div>
       <p class="help" id="audName">MP3, WAV, OGG or M4A. You can also drop files onto the preview.</p>
+      <div class="lib" id="lib-song"></div>
       <div class="row">
         <div><label for="band">Band name</label><input type="text" id="band" data-k="band" placeholder="Filled in from your song"></div>
         <div><label for="title">Song title</label><input type="text" id="title" data-k="title" placeholder="Filled in from your song"></div>
@@ -127,6 +131,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
       <span class="lbl">Band logo for the top bar</span>
       <div class="btns" style="margin-top:0"><span class="btn file">Choose logo image<input type="file" id="logoIn" accept="image/*"></span><button class="btn" id="logoClear" type="button" hidden>Use band name instead</button></div>
       <p class="help" id="logoName">Optional. A PNG with a see-through background looks best. Without one, the band name is set in your chosen font.</p>
+      <div class="lib" id="lib-logo"></div>
       <div class="row">
         <div><label for="aspect">Format</label>
           <select id="aspect" data-k="aspect"><option value="16:9">16:9 for YouTube</option><option value="9:16">9:16 for Shorts, Reels, TikTok</option><option value="1:1">1:1 square</option></select></div>
@@ -162,6 +167,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
       <span class="lbl">Background video</span>
       <div class="btns" style="margin-top:0"><span class="btn file">Choose video<input type="file" id="vidIn" accept="video/*"></span></div>
       <p class="help" id="vidName">Any MP4 or WebM clip, like a real fireplace, storm or live footage. It plays silently behind the lyrics. Free clips you may use: pexels.com/videos and pixabay.com/videos.</p>
+      <div class="lib" id="lib-video"></div>
       <div class="row">
         <div><label for="vloop">Loop</label><select id="vloop" data-k="vloop"><option value="fade">Seamless (blend the end into the start)</option><option value="plain">Plain loop</option></select></div>
         <div><label for="vxf">Blend length: seconds</label><input type="range" id="vxf" data-k="vxf" min="0.5" max="4" step="0.25"></div>
@@ -176,6 +182,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
       <div class="urlrow"><input type="text" id="imgUrl" inputmode="url" placeholder="https://…/cover.jpg"><button class="btn" id="imgUrlBtn" type="button">Use link</button></div>
       <p class="help">Or copy a picture anywhere (right-click, Copy Image) and press Ctrl+V on this page (Cmd+V on a Mac). You can also drag one onto the preview.</p>
       <p class="help" id="imgName">Used by the Album cover and Blazing art scenes, and in the middle of the Spectrum scene. For Blazing art, a PNG with a see-through background lets the fire wrap around it.</p>
+      <div class="lib" id="lib-cover"></div>
       <div class="row">
         <div><label for="coverMode">Cover layout</label>
           <select id="coverMode" data-k="coverMode"><option value="full">Full screen, slow zoom</option><option value="framed">Framed on blurred art</option></select></div>
@@ -234,6 +241,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
           <button class="btn pri" id="saveBtn" type="button">Save video file</button>
         </div>
         <p class="help" id="saveMsg"></p>
+        <button class="btn" id="showOut" type="button" hidden>Show in folder</button>
       </div>
     </div>
   </aside>
@@ -268,7 +276,7 @@ const OLD_SAMPLE=`[00:01.00]
 [00:37.50] Wolves of the north tearing out every spark
 [00:41.50] Steel over ashes!
 [00:45.00]`;
-const DEF={scene:'hellfire',font:'Metal Mania',anim:'slam',size:7,pos:'center',color:'#f1e9dc',glowc:'#ff2a1a',glow:.6,outline:true,upper:true,overlay:'none',intens:1,react:true,bpm:180,shake:true,grain:true,vig:true,scan:false,flash:true,coverMode:'full',vloop:'fade',vxf:1.5,vdim:.3,aspect:'16:9',res:'720',band:'',qArtist:'',qTitle:'',qAlbum:'',banner:false,chrome:false,title:'',showTitle:true,lyrics:''};
+const DEF={scene:'hellfire',font:'Metal Mania',anim:'slam',size:7,pos:'center',color:'#f1e9dc',glowc:'#ff2a1a',glow:.6,outline:true,upper:true,overlay:'none',intens:1,react:true,bpm:180,shake:true,grain:true,vig:true,scan:false,flash:true,coverMode:'full',vloop:'fade',vxf:1.5,vdim:.3,aspect:'16:9',res:'720',band:'',qArtist:'',qTitle:'',qAlbum:'',banner:false,chrome:false,title:'',showTitle:true,lyrics:'',last:{}};
 let S={...DEF};
 
 /* ---------- sprites ---------- */
@@ -757,7 +765,7 @@ async function startRec(){
   r.onstop=()=>{const was=rec;rec=null;recUI();if(was&&was.cancel){$('recMsg').textContent='Recording cancelled.';return}
     resultType=r.mimeType||mime||'video/webm';resultBlob=new Blob(chunks,{type:resultType});
     $('outVid').src=URL.createObjectURL(resultBlob);$('result').hidden=false;
-    $('recMsg').textContent=`Done: ${(resultBlob.size/1048576).toFixed(1)} MB. Check it below, then save it.`;saveUI()};
+    $('recMsg').textContent=`Done: ${(resultBlob.size/1048576).toFixed(1)} MB. Check it below, then save it.`;saveUI();autoSaveOut()};
   rec={r,cancel:false};r.start(1000);recUI();$('recMsg').textContent='Recording… keep this tab in front.';
   await play();
 }
@@ -789,14 +797,14 @@ function finishSync(apply=true){
 const V={cur:null,nxt:null,fading:false,k:0,url:null};
 function mkVid(){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.setAttribute('muted','');v.setAttribute('playsinline','');
   v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.append(v);return v}
-function loadVideo(f){if(!f)return;
+function loadVideo(f,o={}){if(!f)return;keep('video',f,f.name,o);
   if(V.url)URL.revokeObjectURL(V.url);V.url=URL.createObjectURL(f);
   if(!V.cur){V.cur=mkVid();V.nxt=mkVid()}
   for(const v of[V.cur,V.nxt]){v.pause();v.src=V.url;v.load()}
   V.fading=false;V.k=0;V.cur.loop=S.vloop!=='fade';
   V.cur.addEventListener('loadeddata',()=>{V.cur.play().catch(()=>{});drawThumb('video')},{once:true});
   V.cur.addEventListener('error',()=>{$('vidName').textContent='This browser can’t play that video. Try an MP4 or WebM file.'},{once:true});
-  $('vidName').textContent='Loaded: '+f.name;if(S.scene!=='video')pick('scene','video');
+  $('vidName').textContent='Loaded: '+f.name;if(!o.restore&&S.scene!=='video')pick('scene','video');
 }
 function tickVideo(){
   const a=V.cur,b=V.nxt;if(!a||a.readyState<2)return;
@@ -828,11 +836,11 @@ function setSong(a,t,al){S.qArtist=a||'';$('qArtist').value=S.qArtist;S.qTitle=t
   if(a&&(!S.band||S.autoBT)){S.band=a;$('band').value=a}if(t&&(!S.title||S.autoBT)){S.title=t;$('title').value=t}if(a||t)S.autoBT=true;LC.clear();save()}
 async function autoFind(){try{if(!canLook()||(S.lyrics.trim()&&S.lyrSrc!=='lrclib'))return;if(!STANDALONE&&await DK.permissions.state('full-access')!=='granted')return;
   await new Promise(r=>{if(isFinite(audio.duration))r();else audio.addEventListener('loadedmetadata',r,{once:true})});findLyrics(true)}catch(e){}}
-async function loadAudio(f){if(!f)return;
-  const g=guessFromName(f.name),tg=await id3(f);
-  setSong(tg.TPE1||g.a,tg.TIT2||g.t,tg.TALB);setTimeout(autoFind,0);audio.src=URL.createObjectURL(f);hasAudio=true;clock.playing=false;audio.load();$('audName').textContent='Loaded: '+f.name;$('srcNote').textContent=canLook()?'Song loaded. Looking up its lyrics…':'Song loaded. To get its lyrics, open the Lyrics tab.';setPlayUI();expInfo()}
-function loadImage(f,label){if(!f)return;const img=new Image();
-  img.onload=()=>{coverImg=img;$('imgName').textContent='Loaded: '+(label||f.name||'pasted picture');for(const k in scState)if(k==='cover'||k==='viz'||k==='blaze')delete scState[k];['cover','viz','blaze'].forEach(drawThumb);if(!['cover','viz','blaze'].includes(S.scene))pick('scene','cover')};
+async function loadAudio(f,o={}){if(!f)return;
+  if(!o.restore){const g=guessFromName(f.name),tg=await id3(f);setSong(tg.TPE1||g.a,tg.TIT2||g.t,tg.TALB);setTimeout(autoFind,0)}
+  keep('song',f,f.name,o);audio.src=URL.createObjectURL(f);hasAudio=true;clock.playing=false;audio.load();$('audName').textContent='Loaded: '+f.name;$('srcNote').textContent=o.restore?'Your last song is loaded.':canLook()?'Song loaded. Looking up its lyrics…':'Song loaded. To get its lyrics, open the Lyrics tab.';setPlayUI();expInfo()}
+function loadImage(f,label,o={}){if(!f)return;const img=new Image();
+  img.onload=()=>{coverImg=img;const nm=label||f.name||'pasted picture';$('imgName').textContent='Loaded: '+nm;keep('cover',f,nm==='pasted picture'||nm==='image.png'?'pasted '+new Date().toISOString().slice(0,19).replace(/[T:]/g,'-')+'.png':nm,o);for(const k in scState)if(k==='cover'||k==='viz'||k==='blaze')delete scState[k];['cover','viz','blaze'].forEach(drawThumb);if(!o.restore&&!['cover','viz','blaze'].includes(S.scene))pick('scene','cover')};
   img.onerror=()=>{$('imgName').textContent='That isn’t a picture this browser can open. Try a JPG or PNG.'};img.src=URL.createObjectURL(f)}
 const NOLINK='That site won’t let other pages use its pictures. Open the picture, right-click it and choose Copy Image, then press Ctrl+V here (Cmd+V on a Mac).';
 async function loadImageUrl(u){
@@ -851,8 +859,9 @@ async function loadImageUrl(u){
   }catch(e){msg.textContent=(STANDALONE||DK?.childProcess)?NOLINK:'Links can’t load inside this Claude view. Copy the picture itself and press Ctrl+V here (Cmd+V on a Mac).'}
 }
 $('audIn').addEventListener('change',e=>loadAudio(e.target.files[0]));
-$('logoIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{logoImg=img;$('logoName').textContent='Logo loaded: '+f.name;$('logoClear').hidden=false;if(!S.banner){S.banner=true;$('banner').checked=true;onChange('banner')}};img.src=URL.createObjectURL(f)});
-$('logoClear').addEventListener('click',()=>{logoImg=null;$('logoIn').value='';$('logoClear').hidden=true;$('logoName').textContent='Using the band name in your chosen font.'});
+function loadLogo(f,o={}){if(!f)return;const img=new Image();img.onload=()=>{logoImg=img;$('logoName').textContent='Logo loaded: '+f.name;$('logoClear').hidden=false;keep('logo',f,f.name,o);if(!o.restore&&!S.banner){S.banner=true;$('banner').checked=true;onChange('banner')}};img.src=URL.createObjectURL(f)}
+$('logoIn').addEventListener('change',e=>loadLogo(e.target.files[0]));
+$('logoClear').addEventListener('click',()=>{logoImg=null;S.last[lk('logo')]=null;save();libUI('logo');$('logoIn').value='';$('logoClear').hidden=true;$('logoName').textContent='Using the band name in your chosen font.'});
 $('imgIn').addEventListener('change',e=>loadImage(e.target.files[0]));
 $('vidIn').addEventListener('change',e=>loadVideo(e.target.files[0]));
 $('imgUrlBtn').addEventListener('click',()=>loadImageUrl($('imgUrl').value));
@@ -868,6 +877,116 @@ scr.addEventListener('dragover',e=>{e.preventDefault();scr.classList.add('drag')
 scr.addEventListener('dragleave',()=>scr.classList.remove('drag'));
 scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');const fs=[...e.dataTransfer.files];for(const f of fs){if(f.type.startsWith('audio'))loadAudio(f);else if(f.type.startsWith('image'))loadImage(f);else if(f.type.startsWith('video'))loadVideo(f)}
   if(!fs.length){const u=(e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text')||'').split('\n')[0].trim();if(u){$('imgUrl').value=u;loadImageUrl(u)}}});
+
+/* ---------- saved files: a real folder in the desktop app, browser storage elsewhere ---------- */
+const KF={song:'Songs',video:'Backgrounds',cover:'Covers',logo:'Logos',out:'Finished videos'};
+const KN={song:'songs',video:'background videos',cover:'covers',logo:'logos'};
+const KT={song:'audio/',video:'video/',cover:'image/',logo:'image/'};
+const STO={mode:'',root:'',sep:'/',db:null,where:'',items:{song:[],video:[],cover:[],logo:[]}};
+const MIME={mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',mkv:'video/x-matroska',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif'};
+const EXT={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/wav':'wav','audio/ogg':'ogg','audio/flac':'flac','video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm','image/png':'png','image/jpeg':'jpg','image/gif':'gif','image/webp':'webp'};
+const mimeOf=n=>MIME[(String(n).split('.').pop()||'').toLowerCase()]||'';
+const mb=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
+const cleanName=n=>(String(n||'file').replace(/[\\/:*?"<>|\x00-\x1f]+/g,'-').replace(/^[.\s]+/,'').slice(0,120))||'file';
+const jp=(...a)=>a.join(STO.sep);
+const lk=k=>STO.mode+':'+k;
+function stNote(t){$('stNote').textContent=t}
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('metal-lyric-video-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function idbDo(mode,fn){return new Promise((res,rej)=>{const t=STO.db.transaction('files',mode);const r=fn(t.objectStore('files'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+async function diskInit(){
+  const pf=await DK.os.platform();STO.sep=pf==='win32'?'\\':'/';const home=await DK.os.homedir(),top=pf==='darwin'?'Movies':'Videos';
+  STO.root=jp(home,top,'Metal Lyric Video Maker');STO.where=top+' › Metal Lyric Video Maker';
+  for(const k in KF)await DK.fs.mkdir(jp(STO.root,KF[k]),{recursive:true});
+  STO.mode='disk';
+}
+async function stInit(){
+  if(DK?.fs){let g='';try{g=await DK.permissions.state('full-access')}catch(e){}
+    if(g==='granted'){try{await diskInit();await stRefresh();stUI();return}catch(e){}}}
+  if(!STO.db){try{STO.db=await idbOpen();navigator.storage?.persist?.().catch(()=>{})}catch(e){STO.db=null}}
+  STO.mode=STO.db?'idb':'none';await stRefresh();stUI();
+}
+async function stRefresh(only){
+  for(const kind of only?[only]:Object.keys(KN)){let L=[];
+    try{
+      if(STO.mode==='disk'){const dir=jp(STO.root,KF[kind]);
+        for(const e of await DK.fs.readdir(dir)){if(!e.isFile||e.name.startsWith('.')||!mimeOf(e.name).startsWith(KT[kind]))continue;
+          try{const st=await DK.fs.stat(jp(dir,e.name));L.push({id:e.name,name:e.name,size:st.size,t:st.mtimeMs})}catch(x){}}}
+      else if(STO.mode==='idb'){L=((await idbDo('readonly',st=>st.getAll()))||[]).filter(r=>r.kind===kind).map(r=>({id:r.id,name:r.name,size:r.size,t:r.t}))}
+    }catch(e){}
+    L.sort((a,b)=>b.t-a.t);STO.items[kind]=L;libUI(kind)}
+}
+async function stPut(kind,blob,name){
+  name=cleanName(name);if(!/\.[a-z0-9]{2,4}$/i.test(name)&&EXT[blob.type])name+='.'+EXT[blob.type];
+  const L=STO.items[kind];
+  if(STO.mode==='disk'){
+    const same=L.find(x=>x.name===name);if(same&&same.size===blob.size)return same.id;
+    let nm=name,i=2;const dot=name.lastIndexOf('.'),base=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
+    while(await DK.fs.exists(jp(STO.root,KF[kind],nm)))nm=`${base} (${i++})${ext}`;
+    await DK.fs.writeFile(jp(STO.root,KF[kind],nm),new Uint8Array(await blob.arrayBuffer()));return nm}
+  if(STO.mode==='idb'){
+    const same=L.find(x=>x.name===name&&x.size===blob.size);if(same)return same.id;
+    return idbDo('readwrite',st=>st.add({kind,name,size:blob.size,type:blob.type||mimeOf(name),t:Date.now(),blob}))}
+  return null;
+}
+async function stGet(kind,id){
+  if(STO.mode==='disk'){const b=await DK.fs.readFile(jp(STO.root,KF[kind],id));return new File([b],id,{type:mimeOf(id)})}
+  const r=await idbDo('readonly',st=>st.get(id));if(!r)throw new Error('ENOENT');return new File([r.blob],r.name,{type:r.type})}
+async function stDel(kind,id){if(STO.mode==='disk')return DK.shell.trashItem(jp(STO.root,KF[kind],id));return idbDo('readwrite',st=>st.delete(id))}
+function keep(kind,blob,name,o){
+  if(o&&o.id!=null){S.last[lk(kind)]=o.id;save();libUI(kind);return}
+  if(STO.mode!=='disk'&&STO.mode!=='idb')return;
+  stPut(kind,blob,name).then(async id=>{if(id==null)return;S.last[lk(kind)]=id;save();await stRefresh(kind)})
+    .catch(e=>{const m=String(e&&(e.message||e.name)||e);stNote(/quota/i.test(m)?'Your browser is out of room to save that file. Remove some saved files below each list, then load it again.':'Could not save '+name+': '+m.slice(0,120))});
+}
+async function openSaved(kind,id,restore){
+  try{const f=await stGet(kind,id),o={id,restore};
+    if(kind==='song')await loadAudio(f,o);else if(kind==='video')loadVideo(f,o);else if(kind==='cover')loadImage(f,f.name,o);else loadLogo(f,o)}
+  catch(e){if(restore){S.last[lk(kind)]=null;save();return}
+    const m=String(e.message||e);stNote(m.startsWith('EFBIG')?'That file is too big for the app to open from its folder. Load it with the Choose button instead.':'Could not open it: '+m.slice(0,120));await stRefresh(kind)}
+}
+function restoreLast(){for(const kind of Object.keys(KN)){const id=S.last[lk(kind)];if(id!=null&&STO.items[kind].some(x=>x.id===id))openSaved(kind,id,true)}}
+function libUI(kind){
+  const box=$('lib-'+kind);if(!box)return;box.textContent='';const L=STO.items[kind]||[];if(!L.length)return;
+  const h=document.createElement('div');h.className='ll';h.textContent=`Saved ${KN[kind]}: click one to use it`;
+  const wrap=document.createElement('div');wrap.className='items';
+  for(const it of L){const row=document.createElement('div');row.className='it';
+    const b=document.createElement('button');b.type='button';b.className='btn ld';b.textContent=`${it.name} · ${mb(it.size)}`;b.title=it.name;b.setAttribute('aria-pressed',String(S.last[lk(kind)]===it.id));
+    b.onclick=()=>openSaved(kind,it.id,false);
+    const lab=STO.mode==='disk'?'Move to Trash':'Remove';
+    const x=document.createElement('button');x.type='button';x.className='btn';x.textContent='✕';x.title=lab;x.setAttribute('aria-label',`${lab}: ${it.name}`);
+    x.onclick=async()=>{if(!x.dataset.sure){x.dataset.sure='1';x.textContent=lab+'?';setTimeout(()=>{delete x.dataset.sure;x.textContent='✕'},3000);return}
+      try{await stDel(kind,it.id);if(S.last[lk(kind)]===it.id){S.last[lk(kind)]=null;save()}}catch(e){stNote('Could not remove it: '+String(e.message||e).slice(0,100))}
+      await stRefresh(kind)};
+    row.append(b,x);wrap.append(row)}
+  box.append(h,wrap);
+}
+function stUI(){
+  const b=$('stBtn');b.hidden=true;b.onclick=null;
+  if(STO.mode==='disk'){stNote(`Songs, videos and pictures you load are saved in ${STO.where} on this computer. Finished lyric videos go in its Finished videos folder.`);
+    b.hidden=false;b.textContent='Show folder';b.onclick=()=>DK.shell.openPath(STO.root).catch(()=>DK.shell.showItemInFolder(jp(STO.root,KF.song)).catch(()=>{}))}
+  else if(DK?.fs){stNote('Files you load are saved inside this app for now. Allow full access to keep them as real files in a folder on your computer, and to save finished videos there by themselves.');
+    b.hidden=false;b.textContent='Save to a folder';b.onclick=toDisk}
+  else if(STO.mode==='idb')stNote('Songs, videos and pictures you load are saved in this browser, so they’re here next time. Clearing your browsing data deletes them.');
+  else stNote('This view can’t keep your files. They stay only until you close the page.');
+}
+async function toDisk(){
+  try{const r=await DK.permissions.request(['full-access']);if(r['full-access']!=='granted'){stNote(r['full-access']==='denied'?'Full access was turned down, so files stay inside the app. You can change that in the app’s Permissions.':'Full access isn’t available right now. Try again in a moment.');return}
+    const old=STO.db?((await idbDo('readonly',st=>st.getAll()))||[]):[],was={...S.last};
+    await diskInit();await stRefresh();
+    for(const r of old){try{const nm=await stPut(r.kind,r.blob,r.name);if(was['idb:'+r.kind]===r.id)S.last['disk:'+r.kind]=nm;await stRefresh(r.kind)}catch(e){}}
+    save();stUI();for(const k of Object.keys(KN))libUI(k);
+  }catch(e){stNote('Could not set up the folder: '+String(e.message||e).slice(0,120))}
+}
+function outName(){return `${slug(S.band)}-${slug(S.title)}.${resultType.includes('mp4')?'mp4':'webm'}`}
+async function autoSaveOut(){
+  $('showOut').hidden=true;if(STO.mode!=='disk'||!resultBlob)return;
+  try{const fn=outName(),dot=fn.lastIndexOf('.');let nm=fn,i=2;
+    while(await DK.fs.exists(jp(STO.root,KF.out,nm)))nm=`${fn.slice(0,dot)} (${i++})${fn.slice(dot)}`;
+    const path=jp(STO.root,KF.out,nm);await DK.fs.writeFile(path,new Uint8Array(await resultBlob.arrayBuffer()));
+    $('saveMsg').textContent=`Saved as ${nm} in ${STO.where} › ${KF.out}.`;const sb=$('showOut');sb.hidden=false;
+    sb.textContent=(await DK.os.platform())==='darwin'?'Show in Finder':'Show in folder';sb.onclick=()=>DK.shell.showItemInFolder(path).catch(()=>{});
+  }catch(e){$('saveMsg').textContent='Could not save it to your folder by itself ('+String(e.message||e).slice(0,80)+'). Use Save video file instead.'}
+}
 
 /* ---------- LRCLIB via desktop app ---------- */
 let DK=null;
@@ -976,7 +1095,7 @@ $('lateBtn').addEventListener('click',()=>shiftTimes(.5));
 $('cancelBtn').addEventListener('click',()=>stopRec(true));
 $('saveBtn').addEventListener('click',async()=>{
   if(!resultBlob)return;
-  const fn=`${slug(S.band)}-${slug(S.title)}.${resultType.includes('mp4')?'mp4':'webm'}`;
+  const fn=outName();
   if(STANDALONE&&!DL){const a=document.createElement('a');a.href=URL.createObjectURL(resultBlob);a.download=fn;document.body.append(a);a.click();a.remove();$('saveMsg').textContent='Saved to your downloads.';return}
   if(!DL)return;$('saveMsg').textContent='Saving…';
   try{await DL.save({filename:fn,data:resultBlob});$('saveMsg').textContent='Saved.'}
@@ -991,7 +1110,7 @@ addEventListener('keydown',e=>{
 function start(d){
   let saved=null;try{saved=JSON.parse(localStorage.getItem('metal-lyric-video')||'null')}catch(e){}
   S={...DEF,...(saved||{}),...((d&&d.S)||{})};
-  if(S.lyrics===OLD_SAMPLE)S.lyrics='';if(S.band==='Iron Hollow')S.band='';if(S.title==='Steel Over Ashes')S.title='';if(!SCENES.some(x=>x[0]===S.scene))S.scene='blaze';
+  if(S.lyrics===OLD_SAMPLE)S.lyrics='';if(S.band==='Iron Hollow')S.band='';if(S.title==='Steel Over Ashes')S.title='';if(!SCENES.some(x=>x[0]===S.scene))S.scene='blaze';if(!S.last||typeof S.last!=='object')S.last={};
   lines=parse(S.lyrics);buildUI();setSize();setPlayUI();
   requestAnimationFrame(frame);
   const fl=FONTS.map(f=>document.fonts.load(`${f.w||400} 40px "${f.n}"`)).concat(document.fonts.load('40px "Noto Sans Runic"','ᚠ'));
@@ -1001,8 +1120,11 @@ function start(d){
   window.claude?.hot?.snapshot?.(()=>({S}));
   window.claude?.use?.('downloads')?.then(x=>{DL=x;saveUI()}).catch(()=>{});
   if(STANDALONE)$('findMsg').textContent='Looks the song up on LRCLIB, a free library of lyrics already timed to the music.';
-  window.claude?.use?.('desktop')?.then(x=>{DK=x;deskUI()}).catch(()=>{});
+  const dk=window.claude?.use?.('desktop')?.then(x=>{DK=x;deskUI()}).catch(()=>{});
   saveUI();
+  const wait=dk?Promise.race([dk,new Promise(r=>setTimeout(r,4000))]):Promise.resolve();
+  wait.then(()=>stInit()).then(restoreLast).catch(()=>{});
+  dk?.then(async()=>{if(DK?.fs&&STO.mode!=='disk'&&STO.mode){const m=STO.mode;await stInit();if(STO.mode==='disk'&&m!=='disk')restoreLast()}});
 }
 window.claude?.hot?.ready?window.claude.hot.ready(start):start(window.claude?.hot?.data??{});
 }

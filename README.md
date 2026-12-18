@@ -14,6 +14,7 @@ A one-page lyric video generator for heavy metal songs. Load a song, get the lyr
 - **Album cover:** choose a file, paste a copied picture (Ctrl/Cmd+V), paste a picture link, or drag one onto the preview.
 - **Band bar:** band name or logo on top and the song title at the bottom, the whole time.
 - **Export:** 16:9, 9:16 or 1:1 at 720p or 1080p, recorded in real time to MP4 or WebM, depending on the browser.
+- **Saved files:** every song, background video, cover and logo you load is kept in a list to pick from next time, and the last ones you used come back when you reopen it. In the installed Claude app they're real files in `Movies/Metal Lyric Video Maker` (`Videos/…` on Windows and Linux), and finished lyric videos are saved to its `Finished videos` folder by themselves. On the website they're kept in your browser's own storage.
 
 ## Where it runs
 

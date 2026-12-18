@@ -65,6 +65,8 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
 .bar{height:10px;background:#241a19;border-radius:5px;overflow:hidden;margin-top:12px}
 .bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--red),var(--hot))}
 #result video{width:100%;border-radius:6px;margin-top:14px;background:#000;max-height:50vh}
+
+.urlrow{display:flex;gap:8px}.urlrow input{flex:1}
 #found{display:grid;gap:6px;margin-top:10px}
 #found button{text-align:left;min-height:52px;padding:8px 12px;border-radius:6px;border:1px solid var(--ln);background:#1d1514;color:var(--ink);font:15px/1.35 Barlow,sans-serif;cursor:pointer}
 #found button b{display:block;font-size:16px}
@@ -161,7 +163,10 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
       <div class="btns" style="margin-top:0">
         <span class="btn file">Choose image<input type="file" id="imgIn" accept="image/*"></span>
       </div>
-      <p class="help" id="imgName">Used by the Album cover and Blazing art scenes (a real skull image works great in Blazing art), and in the middle of the Spectrum scene. For Blazing art, a PNG with a see-through background lets the fire wrap around it.</p>
+      <label for="imgUrl">Or paste a picture link</label>
+      <div class="urlrow"><input type="text" id="imgUrl" inputmode="url" placeholder="https://…/cover.jpg"><button class="btn" id="imgUrlBtn" type="button">Use link</button></div>
+      <p class="help">Or copy a picture anywhere (right-click, Copy Image) and press Ctrl+V on this page (Cmd+V on a Mac). You can also drag one onto the preview.</p>
+      <p class="help" id="imgName">Used by the Album cover and Blazing art scenes, and in the middle of the Spectrum scene. For Blazing art, a PNG with a see-through background lets the fire wrap around it.</p>
       <div class="row">
         <div><label for="coverMode">Cover layout</label>
           <select id="coverMode" data-k="coverMode"><option value="full">Full screen, slow zoom</option><option value="framed">Framed on blurred art</option></select></div>
@@ -784,15 +789,42 @@ async function autoFind(){try{if(!canLook()||(S.lyrics.trim()&&S.lyrSrc!=='lrcli
 async function loadAudio(f){if(!f)return;
   const g=guessFromName(f.name),tg=await id3(f);
   setSong(tg.TPE1||g.a,tg.TIT2||g.t,tg.TALB);setTimeout(autoFind,0);audio.src=URL.createObjectURL(f);hasAudio=true;clock.playing=false;audio.load();$('audName').textContent='Loaded: '+f.name;$('srcNote').textContent=canLook()?'Song loaded. Looking up its lyrics…':'Song loaded. To get its lyrics, open the Lyrics tab.';setPlayUI();expInfo()}
-function loadImage(f){if(!f)return;const img=new Image();img.onload=()=>{coverImg=img;$('imgName').textContent='Loaded: '+f.name;for(const k in scState)if(k==='cover'||k==='viz'||k==='blaze')delete scState[k];['cover','viz','blaze'].forEach(drawThumb)};img.src=URL.createObjectURL(f)}
+function loadImage(f,label){if(!f)return;const img=new Image();
+  img.onload=()=>{coverImg=img;$('imgName').textContent='Loaded: '+(label||f.name||'pasted picture');for(const k in scState)if(k==='cover'||k==='viz'||k==='blaze')delete scState[k];['cover','viz','blaze'].forEach(drawThumb);if(!['cover','viz','blaze'].includes(S.scene))pick('scene','cover')};
+  img.onerror=()=>{$('imgName').textContent='That isn’t a picture this browser can open. Try a JPG or PNG.'};img.src=URL.createObjectURL(f)}
+const NOLINK='That site won’t let other pages use its pictures. Open the picture, right-click it and choose Copy Image, then press Ctrl+V here (Cmd+V on a Mac).';
+async function loadImageUrl(u){
+  u=(u||'').trim();const msg=$('imgName');
+  if(!/^https?:\/\/\S+$/i.test(u)){msg.textContent='Paste a web link that starts with http:// or https://.';return}
+  msg.textContent='Loading picture…';
+  try{
+    let blob;
+    if(DK?.childProcess){
+      const win=(await DK.os.platform().catch(()=>''))==='win32',f=(await DK.os.tmpdir())+(win?'\\':'/')+'mlvm-cover-'+Date.now();
+      await new Promise((res,rej)=>{const pr=DK.childProcess.spawn(win?'curl.exe':'curl',['-s','-f','-L','--max-time','30','-A','Mozilla/5.0','-o',f,u]);pr.on('error',rej);pr.on('close',c=>c===0?res():rej(new Error('curl '+c)))});
+      blob=new Blob([await DK.fs.readFile(f)]);DK.fs.rm(f).catch(()=>{});
+    }else{const r=await fetch(u);if(!r.ok)throw new Error('HTTP '+r.status);blob=await r.blob()}
+    if(blob.size<200)throw new Error('empty');
+    loadImage(blob,u.split(/[?#]/)[0].split('/').pop()||'picture from link');
+  }catch(e){msg.textContent=(STANDALONE||DK?.childProcess)?NOLINK:'Links can’t load inside this Claude view. Copy the picture itself and press Ctrl+V here (Cmd+V on a Mac).'}
+}
 $('audIn').addEventListener('change',e=>loadAudio(e.target.files[0]));
 $('logoIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{logoImg=img;$('logoName').textContent='Logo loaded: '+f.name;$('logoClear').hidden=false;if(!S.banner){S.banner=true;$('banner').checked=true;onChange('banner')}};img.src=URL.createObjectURL(f)});
 $('logoClear').addEventListener('click',()=>{logoImg=null;$('logoIn').value='';$('logoClear').hidden=true;$('logoName').textContent='Using the band name in your chosen font.'});
-$('imgIn').addEventListener('change',e=>{loadImage(e.target.files[0]);if(!['cover','viz','blaze'].includes(S.scene))pick('scene','cover')});
+$('imgIn').addEventListener('change',e=>loadImage(e.target.files[0]));
+$('imgUrlBtn').addEventListener('click',()=>loadImageUrl($('imgUrl').value));
+$('imgUrl').addEventListener('keydown',e=>{if(e.key==='Enter')loadImageUrl($('imgUrl').value)});
+addEventListener('paste',e=>{
+  const cd=e.clipboardData;if(!cd)return;
+  for(const it of cd.items||[])if(it.kind==='file'&&it.type.startsWith('image/')){e.preventDefault();loadImage(it.getAsFile(),'pasted picture');return}
+  const tx=(cd.getData('text')||'').trim(),tg=e.target;
+  if(/^https?:\/\/\S+$/i.test(tx)&&(tg.id==='imgUrl'||!/INPUT|TEXTAREA/.test(tg.tagName))){e.preventDefault();$('imgUrl').value=tx;loadImageUrl(tx)}
+});
 const scr=$('screen');
 scr.addEventListener('dragover',e=>{e.preventDefault();scr.classList.add('drag')});
 scr.addEventListener('dragleave',()=>scr.classList.remove('drag'));
-scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');for(const f of e.dataTransfer.files){if(f.type.startsWith('audio'))loadAudio(f);else if(f.type.startsWith('image')){loadImage(f);if(!['cover','viz','blaze'].includes(S.scene))pick('scene','cover')}}});
+scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');const fs=[...e.dataTransfer.files];for(const f of fs){if(f.type.startsWith('audio'))loadAudio(f);else if(f.type.startsWith('image'))loadImage(f)}
+  if(!fs.length){const u=(e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text')||'').split('\n')[0].trim();if(u){$('imgUrl').value=u;loadImageUrl(u)}}});
 
 /* ---------- LRCLIB via desktop app ---------- */
 let DK=null;

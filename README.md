@@ -10,6 +10,7 @@ A one-page lyric video generator for heavy metal songs. Load a song, get the lyr
 - **Extra layers:** embers, snow, ash, rain, lightning, blood fog; shake and red flash on beats, vignette, film grain, VHS scanlines.
 - **Lyrics:** 12 metal fonts, 7 animations (slam, glitch, burn in, shatter, word punch, typewriter, fade), size, position, colours, glow, outline, all caps, chrome metal fill.
 - **Timing:** paste LRC-style lyrics (`[01:23.50] line`), tap to sync while the song plays, or find timed lyrics on [LRCLIB](https://lrclib.net) by artist and title. It tries an exact match on the song's length first, the same way LMS-Remote does.
+- **Album cover:** choose a file, paste a copied picture (Ctrl/Cmd+V), paste a picture link, or drag one onto the preview.
 - **Band bar:** band name or logo on top and the song title at the bottom, the whole time.
 - **Export:** 16:9, 9:16 or 1:1 at 720p or 1080p, recorded in real time to MP4 or WebM, depending on the browser.
 

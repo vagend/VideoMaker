@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metal lyric video maker</title>
-<meta name="claude:search" content="A lyric video maker for heavy metal songs. Load a song, paste or tap-sync lyrics, pick an animated background such as hellfire, a lightning storm, a black blizzard, a nuclear wasteland, a rune sigil, a cozy fireplace, album art blazing with light rays and fire, a spectrum visualizer or your own album cover, choose a metal font and how the lyrics hit the screen, then record a video file. It finds timed lyrics automatically from LRCLIB. Dark, fiery, thrash and melodic death metal look.">
+<meta name="claude:search" content="A lyric video maker for heavy metal songs. Load a song, paste or tap-sync lyrics, pick an animated background such as hellfire, a lightning storm, a black blizzard, a nuclear wasteland, a rune sigil, your own looping video, album art blazing with light rays and fire, a spectrum visualizer or your own album cover, choose a metal font and how the lyrics hit the screen, then record a video file. It finds timed lyrics automatically from LRCLIB. Dark, fiery, thrash and melodic death metal look.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -159,6 +159,15 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
     <div class="pane" id="p-scene" hidden>
       <span class="lbl">Scene</span>
       <div class="opts" id="scenes"></div>
+      <span class="lbl">Background video</span>
+      <div class="btns" style="margin-top:0"><span class="btn file">Choose video<input type="file" id="vidIn" accept="video/*"></span></div>
+      <p class="help" id="vidName">Any MP4 or WebM clip, like a real fireplace, storm or live footage. It plays silently behind the lyrics. Free clips you may use: pexels.com/videos and pixabay.com/videos.</p>
+      <div class="row">
+        <div><label for="vloop">Loop</label><select id="vloop" data-k="vloop"><option value="fade">Seamless (blend the end into the start)</option><option value="plain">Plain loop</option></select></div>
+        <div><label for="vxf">Blend length: seconds</label><input type="range" id="vxf" data-k="vxf" min="0.5" max="4" step="0.25"></div>
+      </div>
+      <label for="vdim">Darken video so lyrics stand out</label>
+      <input type="range" id="vdim" data-k="vdim" min="0" max="0.75" step="0.05">
       <span class="lbl">Album cover art</span>
       <div class="btns" style="margin-top:0">
         <span class="btn file">Choose image<input type="file" id="imgIn" accept="image/*"></span>
@@ -243,7 +252,7 @@ const lrc=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+(x%60).toFixed(2).padS
 
 const FONTS=[{n:'Metal Mania'},{n:'New Rocker'},{n:'UnifrakturMaguntia',l:'Blackletter'},{n:'Pirata One'},{n:'Grenze Gotisch',w:700},{n:'Nosifer'},{n:'Eater'},{n:'Germania One'},{n:'Cinzel',w:700},{n:'Black Ops One'},{n:'Bebas Neue'},{n:'Oswald',w:600}];
 const ANIMS=[['slam','Slam'],['glitch','Glitch'],['burn','Burn in'],['shatter','Shatter'],['words','Word punch'],['type','Typewriter'],['fade','Fade']];
-const SCENES=[['cover','Album cover'],['hellfire','Hellfire'],['storm','Lightning storm'],['frost','Black blizzard'],['waste','Nuclear wasteland'],['sigil','Rune sigil'],['blaze','Blazing art'],['fire','Cozy fireplace'],['viz','Spectrum']];
+const SCENES=[['video','Your video'],['cover','Album cover'],['hellfire','Hellfire'],['storm','Lightning storm'],['frost','Black blizzard'],['waste','Nuclear wasteland'],['sigil','Rune sigil'],['blaze','Blazing art'],['viz','Spectrum']];
 const OLD_SAMPLE=`[00:01.00]
 [00:06.00] Out of the ashes the hammer is raised
 [00:10.00] Cities of iron consumed in the blaze
@@ -259,7 +268,7 @@ const OLD_SAMPLE=`[00:01.00]
 [00:37.50] Wolves of the north tearing out every spark
 [00:41.50] Steel over ashes!
 [00:45.00]`;
-const DEF={scene:'hellfire',font:'Metal Mania',anim:'slam',size:7,pos:'center',color:'#f1e9dc',glowc:'#ff2a1a',glow:.6,outline:true,upper:true,overlay:'none',intens:1,react:true,bpm:180,shake:true,grain:true,vig:true,scan:false,flash:true,coverMode:'full',aspect:'16:9',res:'720',band:'',qArtist:'',qTitle:'',qAlbum:'',banner:false,chrome:false,title:'',showTitle:true,lyrics:''};
+const DEF={scene:'hellfire',font:'Metal Mania',anim:'slam',size:7,pos:'center',color:'#f1e9dc',glowc:'#ff2a1a',glow:.6,outline:true,upper:true,overlay:'none',intens:1,react:true,bpm:180,shake:true,grain:true,vig:true,scan:false,flash:true,coverMode:'full',vloop:'fade',vxf:1.5,vdim:.3,aspect:'16:9',res:'720',band:'',qArtist:'',qTitle:'',qAlbum:'',banner:false,chrome:false,title:'',showTitle:true,lyrics:''};
 let S={...DEF};
 
 /* ---------- sprites ---------- */
@@ -479,61 +488,13 @@ blaze(c,w,h,t,dt,a,st){
   c.strokeStyle='rgba(255,200,110,.85)';c.lineWidth=1.8*s;c.stroke();c.globalCompositeOperation='source-over';
   field(c,st,'embers',w,h,dt,a,.6);
 },
-fire(c,w,h,t,dt,a,st){
-  const s=h/720,ow=Math.min(w*.8,h*.8),oh=ow*.62,cx=w/2,ox=cx-ow/2,oy=h*.86-oh,th=ow*.1;
-  const arch=(x,y,ww,hh)=>{const p=new Path2D();p.moveTo(x,y+hh);p.lineTo(x,y+hh*.32);p.bezierCurveTo(x,y-hh*.06,x+ww,y-hh*.06,x+ww,y+hh*.32);p.lineTo(x+ww,y+hh);p.closePath();return p};
-  const open=arch(ox,oy,ow,oh);
-  if(!st.bg){
-    const b=st.bg=document.createElement('canvas');b.width=w;b.height=h;const x=b.getContext('2d');
-    x.fillStyle='#1d0e09';x.fillRect(0,0,w,h);
-    const bh=30*s,bw=78*s;
-    for(let r=0,y=0;y<h;r++,y+=bh)for(let xx=(r%2?-bw/2:0);xx<w;xx+=bw){const v=R();
-      x.fillStyle=`rgb(${74+v*34|0},${34+v*14|0},${22+v*10|0})`;x.fillRect(xx+2*s,y+2*s,bw-4*s,bh-4*s);
-      x.fillStyle=`rgba(0,0,0,${R()*.25})`;x.fillRect(xx+2*s,y+bh*.55,bw-4*s,bh*.45-2*s)}
-    const sur=arch(ox-th,oy-th,ow+th*2,oh+th);
-    x.save();x.clip(sur);x.fillStyle='#5d5044';x.fillRect(0,0,w,h);
-    for(let y=oy-th,r=0;y<oy+oh;y+=26*s,r++)for(let xx=ox-th-(r%2?20*s:0);xx<ox+ow+th;){const sw=(38+R()*44)*s,v=R();
-      x.fillStyle=`rgb(${92+v*40|0},${80+v*34|0},${68+v*28|0})`;x.beginPath();x.roundRect?x.roundRect(xx+2*s,y+2*s,sw-4*s,22*s,5*s):x.rect(xx+2*s,y+2*s,sw-4*s,22*s);x.fill();xx+=sw}
-    x.restore();
-    x.fillStyle=grad(x,h,[[0,'#7a6c5e'],[1,'#4a3f35']]);x.fillRect(ox-th*2.2,oy+oh,ow+th*4.4,h*.05);x.fillStyle='rgba(255,230,200,.25)';x.fillRect(ox-th*2.2,oy+oh,ow+th*4.4,3*s);
-    x.fillStyle='#120a06';x.fillRect(0,oy+oh+h*.05,w,h);
-    for(let i=0;i<12;i++){x.fillStyle=`rgba(40,22,12,${.3+R()*.3})`;x.fillRect(0,oy+oh+h*.05+i*14*s,w,1.5*s)}
-    const my=oy-th-34*s,mx=ox-th*1.7,mw=ow+th*3.4;
-    x.fillStyle='#2a170c';x.fillRect(mx+th*.4,my+30*s,th*.5,28*s);x.fillRect(mx+mw-th*.9,my+30*s,th*.5,28*s);
-    x.fillStyle=grad(x,h,[[0,'#6b4426'],[1,'#2b170b']]).constructor?(()=>{const g=x.createLinearGradient(0,my,0,my+32*s);g.addColorStop(0,'#7a4e2c');g.addColorStop(1,'#2b170b');return g})():'#4a2c18';
-    x.fillRect(mx,my,mw,32*s);x.fillStyle='rgba(255,220,170,.18)';x.fillRect(mx,my,mw,2.5*s);
-    for(const px of[mx+mw*.12,mx+mw*.86]){x.fillStyle='#e9dcc3';x.fillRect(px-7*s,my-46*s,14*s,46*s);x.fillStyle='rgba(0,0,0,.25)';x.fillRect(px+2*s,my-46*s,5*s,46*s)}
-    const v=x.createRadialGradient(cx,oy+oh*.7,ow*.3,cx,oy+oh*.7,Math.hypot(w,h)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.8)');x.fillStyle=v;x.fillRect(0,0,w,h);
-    st.my=my;st.cand=[mx+mw*.12,mx+mw*.86];
-  }
-  c.drawImage(st.bg,0,0);
-  const f=clamp(.72+.12*Math.sin(t*7.3)*Math.sin(t*3.1+1)+.1*hs(Math.floor(t*11))+.3*(a.bass-.35)*S.intens,.4,1.3);
-  c.save();c.clip(open);
-  c.fillStyle=grad(c,h,[[0,'#020100'],[.75,'#140501'],[1,'#2a0a02']]);c.fillRect(ox,oy-oh*.1,ow,oh*1.1);
-  const by=oy+oh*.86;
-  c.globalCompositeOperation='lighter';c.globalAlpha=.55*f;c.drawImage(SP.o,cx-ow*.55,by-oh*.55,ow*1.1,oh*.9);c.globalAlpha=.35*f;c.drawImage(SP.r,cx-ow*.6,oy,ow*1.2,oh*1.2);c.globalCompositeOperation='source-over';c.globalAlpha=1;
-  if(!st.co){st.co=Array.from({length:70},()=>[cx+(R()-.5)*ow*.72,by+R()*oh*.1-2*s,(2+R()*4)*s,R()*9])}
-  c.globalCompositeOperation='lighter';for(const[x,y,r,ph]of st.co){c.globalAlpha=(.35+.35*Math.sin(t*2+ph))*f;c.drawImage(SP.o,x-r*3,y-r*3,r*6,r*6)}c.globalCompositeOperation='source-over';c.globalAlpha=1;
-  const log=(x1,y1,x2,y2,tk)=>{c.lineCap='round';c.lineWidth=tk;c.strokeStyle='#1e1008';c.beginPath();c.moveTo(x1,y1);c.lineTo(x2,y2);c.stroke();
-    c.lineWidth=tk*.18;c.strokeStyle='#5a3a22';c.beginPath();c.moveTo(x1,y1-tk*.22);c.lineTo(x2,y2-tk*.22);c.stroke();
-    c.globalCompositeOperation='lighter';c.lineWidth=tk*.22;c.strokeStyle=`rgba(255,110,20,${.55*f})`;c.beginPath();c.moveTo(x1,y1+tk*.3);c.lineTo(x2,y2+tk*.3);c.stroke();c.globalCompositeOperation='source-over'};
-  log(cx-ow*.3,by-2*s,cx+ow*.06,by-8*s,ow*.075);log(cx-ow*.04,by-6*s,cx+ow*.31,by,ow*.075);log(cx-ow*.2,by-ow*.07,cx+ow*.18,by-ow*.085,ow*.065);
-  for(const[x,y]of[[cx-ow*.3,by-2*s],[cx+ow*.31,by]]){const r=ow*.036;c.fillStyle='#8a6440';c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle='#4a2e18';c.lineWidth=1.5*s;c.beginPath();c.arc(x,y,r*.66,0,TAU);c.moveTo(x+r*.33,y);c.arc(x,y,r*.33,0,TAU);c.stroke();c.strokeStyle='#1c0f07';c.lineWidth=2.5*s;c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()}
-  const fl=st.fl||(st.fl=[]),N=Math.round(110*(.5+.5*S.intens));
-  const mk=init=>{const m=.55+R()*.75;return{x:cx+(R()+R()-1)*ow*.28,y:by-ow*.09,vy:-(70+R()*120)*s,r:(18+R()*30)*s,max:m,life:init?R()*m:0,ph:R()*9}};
-  while(fl.length<N)fl.push(mk(true));fl.length=N;
-  c.globalCompositeOperation='lighter';
-  for(const p of fl){p.life+=dt;if(p.life>=p.max)Object.assign(p,mk(false));p.y+=p.vy*dt*(.8+f*.5);p.x+=Math.sin(p.life*6+p.ph)*22*s*dt;
-    const k=p.life/p.max,r=p.r*(1-k*.7)*(.8+f*.4);c.globalAlpha=Math.min(1,k*8)*(1-k)*.42;c.drawImage(k<.22?SP.y:k<.65?SP.o:SP.r,p.x-r,p.y-r*1.3,r*2,r*2.6)}
-  c.restore();
-  const sk=st.sk||(st.sk=[]);if(sk.length<22&&R()<dt*(6+10*a.pulse))sk.push({x:cx+(R()-.5)*ow*.4,y:by-40*s,vx:(R()-.5)*30*s,vy:-(60+R()*90)*s,l:0,m:1.5+R()*2});
-  c.globalCompositeOperation='lighter';
-  for(const p of sk){p.l+=dt;p.x+=(p.vx+Math.sin(p.l*4)*20*s)*dt;p.y+=p.vy*dt;c.globalAlpha=clamp(1-p.l/p.m)*.9;c.fillStyle='#ffc070';c.fillRect(p.x,p.y,2.2*s,2.2*s)}
-  for(let i=sk.length-1;i>=0;i--)if(sk[i].l>sk[i].m||sk[i].y<oy-th*.5)sk.splice(i,1);
-  c.globalAlpha=(.14+.12*f)*S.intens;c.drawImage(SP.o,cx-w*.85,oy+oh*.75-h*.95,w*1.7,h*1.7);
-  c.globalAlpha=.2*f;c.drawImage(SP.o,cx-ow,oy+oh,ow*2,h*.12);
-  for(const px of st.cand){const fy=st.my-50*s,q=1+.15*Math.sin(t*9+px);c.globalAlpha=.5;c.drawImage(SP.o,px-30*s,fy-30*s,60*s,60*s);c.globalAlpha=.9;c.drawImage(SP.y,px-5*s*q,fy-11*s*q,10*s*q,18*s*q)}
-  c.globalCompositeOperation='source-over';c.globalAlpha=1;
+video(c,w,h,t,dt,a,st){
+  const s=h/720;c.fillStyle='#000';c.fillRect(0,0,w,h);
+  const cur=V.cur;
+  if(!cur||cur.readyState<2){c.fillStyle='#6d5f55';c.textAlign='center';c.textBaseline='middle';c.font=`600 ${Math.round(26*s)}px Barlow,sans-serif`;c.fillText(V.cur?'Loading video…':'Add a video under Background',w/2,h*.88);return}
+  const draw=(v,al)=>{const k=Math.max(w/v.videoWidth,h/v.videoHeight)*(1+.02*a.pulse*S.intens);c.globalAlpha=al;c.drawImage(v,(w-v.videoWidth*k)/2,(h-v.videoHeight*k)/2,v.videoWidth*k,v.videoHeight*k);c.globalAlpha=1};
+  draw(cur,1);if(V.fading&&V.nxt.readyState>=2)draw(V.nxt,V.k);
+  if(S.vdim>0){c.fillStyle=`rgba(0,0,0,${S.vdim})`;c.fillRect(0,0,w,h)}
 },
 viz(c,w,h,t,dt,a,st){
   const s=h/720,cx=w/2,cy=h/2,Rr=Math.min(w,h)*.21*(1+.05*a.bass);
@@ -766,6 +727,7 @@ function frame(ts){
   const dt=Math.min(.1,(ts-lastF)/1000);lastF=ts;at+=dt;
   if(!hasAudio&&clock.playing){clock.t+=dt;if(clock.t>=total()){clock.t=total();clock.playing=false;setPlayUI();if(rec)stopRec(false);if(sync)finishSync()}}
   if(rec&&hasAudio&&audio.currentTime>=total()-.05)stopRec(false);
+  tickVideo();
   const t=now();analyze(t,dt);
   render(ctx,cv.width,cv.height,t,dt);
   const T=total();if(!dragging)$('seek').value=Math.round(t/T*1000);
@@ -823,6 +785,30 @@ function finishSync(apply=true){
   pause();
 }
 
+/* ---------- background video, looped with a crossfade ---------- */
+const V={cur:null,nxt:null,fading:false,k:0,url:null};
+function mkVid(){const v=document.createElement('video');v.muted=true;v.playsInline=true;v.preload='auto';v.setAttribute('muted','');v.setAttribute('playsinline','');
+  v.style.cssText='position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';document.body.append(v);return v}
+function loadVideo(f){if(!f)return;
+  if(V.url)URL.revokeObjectURL(V.url);V.url=URL.createObjectURL(f);
+  if(!V.cur){V.cur=mkVid();V.nxt=mkVid()}
+  for(const v of[V.cur,V.nxt]){v.pause();v.src=V.url;v.load()}
+  V.fading=false;V.k=0;V.cur.loop=S.vloop!=='fade';
+  V.cur.addEventListener('loadeddata',()=>{V.cur.play().catch(()=>{});drawThumb('video')},{once:true});
+  V.cur.addEventListener('error',()=>{$('vidName').textContent='This browser can’t play that video. Try an MP4 or WebM file.'},{once:true});
+  $('vidName').textContent='Loaded: '+f.name;if(S.scene!=='video')pick('scene','video');
+}
+function tickVideo(){
+  const a=V.cur,b=V.nxt;if(!a||a.readyState<2)return;
+  if(S.vloop!=='fade'){a.loop=true;if(V.fading){b.pause();V.fading=false}if(a.paused)a.play().catch(()=>{});return}
+  a.loop=false;const d=a.duration;if(!isFinite(d)||d<=0)return;
+  const X=Math.min(S.vxf,d/3);
+  if(!V.fading&&(a.currentTime>=d-X||a.ended)){b.currentTime=0;b.play().catch(()=>{});V.fading=true}
+  if(V.fading){V.k=a.ended?1:clamp((a.currentTime-(d-X))/X);
+    if(V.k>=1&&b.readyState>=2){a.pause();V.cur=b;V.nxt=a;V.fading=false;V.k=0}}
+  else if(a.paused&&!a.ended)a.play().catch(()=>{});
+}
+
 /* ---------- files ---------- */
 async function id3(f){try{
   const b=new Uint8Array(await f.slice(0,524288).arrayBuffer());if(b[0]!==73||b[1]!==68||b[2]!==51||b[3]<3)return{};
@@ -868,6 +854,7 @@ $('audIn').addEventListener('change',e=>loadAudio(e.target.files[0]));
 $('logoIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{logoImg=img;$('logoName').textContent='Logo loaded: '+f.name;$('logoClear').hidden=false;if(!S.banner){S.banner=true;$('banner').checked=true;onChange('banner')}};img.src=URL.createObjectURL(f)});
 $('logoClear').addEventListener('click',()=>{logoImg=null;$('logoIn').value='';$('logoClear').hidden=true;$('logoName').textContent='Using the band name in your chosen font.'});
 $('imgIn').addEventListener('change',e=>loadImage(e.target.files[0]));
+$('vidIn').addEventListener('change',e=>loadVideo(e.target.files[0]));
 $('imgUrlBtn').addEventListener('click',()=>loadImageUrl($('imgUrl').value));
 $('imgUrl').addEventListener('keydown',e=>{if(e.key==='Enter')loadImageUrl($('imgUrl').value)});
 addEventListener('paste',e=>{
@@ -879,7 +866,7 @@ addEventListener('paste',e=>{
 const scr=$('screen');
 scr.addEventListener('dragover',e=>{e.preventDefault();scr.classList.add('drag')});
 scr.addEventListener('dragleave',()=>scr.classList.remove('drag'));
-scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');const fs=[...e.dataTransfer.files];for(const f of fs){if(f.type.startsWith('audio'))loadAudio(f);else if(f.type.startsWith('image'))loadImage(f)}
+scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');const fs=[...e.dataTransfer.files];for(const f of fs){if(f.type.startsWith('audio'))loadAudio(f);else if(f.type.startsWith('image'))loadImage(f);else if(f.type.startsWith('video'))loadVideo(f)}
   if(!fs.length){const u=(e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text')||'').split('\n')[0].trim();if(u){$('imgUrl').value=u;loadImageUrl(u)}}});
 
 /* ---------- LRCLIB via desktop app ---------- */
@@ -968,7 +955,8 @@ function buildUI(){
   document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.tab);if(b.dataset.tab==='export')expInfo()}));
 }
 function drawThumb(v){
-  const c=$('th-'+v);if(!c)return;const x=c.getContext('2d'),st={w:240,h:135},fa={bass:.6,e:.55,beat:false,pulse:0,spec:A.spec.map((_,i)=>Math.max(0,.8-i/80)*(.5+.5*Math.abs(Math.sin(i*.9)))),thumb:true};
+  const c=$('th-'+v);if(!c)return;
+  if(v==='video'){if(V.cur&&V.cur.readyState>=2){const x=c.getContext('2d'),k=Math.max(240/V.cur.videoWidth,135/V.cur.videoHeight);x.drawImage(V.cur,(240-V.cur.videoWidth*k)/2,(135-V.cur.videoHeight*k)/2,V.cur.videoWidth*k,V.cur.videoHeight*k)}else{const x=c.getContext('2d');x.fillStyle='#120c0b';x.fillRect(0,0,240,135);x.fillStyle='#d3141d';x.beginPath();x.moveTo(104,48);x.lineTo(140,67);x.lineTo(104,86);x.fill()}return}const x=c.getContext('2d'),st={w:240,h:135},fa={bass:.6,e:.55,beat:false,pulse:0,spec:A.spec.map((_,i)=>Math.max(0,.8-i/80)*(.5+.5*Math.abs(Math.sin(i*.9)))),thumb:true};
   for(let i=0;i<40;i++){x.save();SC[v](x,240,135,6+i/30,1/30,fa,st);x.restore()}
 }
 $('playBtn').addEventListener('click',()=>playing()?pause():play());

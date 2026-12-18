@@ -115,7 +115,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
     </nav>
 
     <div class="pane" id="p-song">
-      <div id="stRow"><p class="help" id="stNote">Checking where your files can be saved…</p><button class="btn" id="stBtn" type="button" hidden></button><button class="btn pri" id="pwaBtn" type="button" hidden>Install as app</button></div>
+      <div id="stRow"><p class="help" id="stNote">Checking where your files can be saved…</p><button class="btn" id="stBtn" type="button" hidden></button></div>
       <span class="lbl">Song file</span>
       <div class="btns" style="margin-top:0">
         <span class="btn pri file">Choose audio file<input type="file" id="audIn" accept="audio/*"></span>
@@ -146,7 +146,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
         <div><label for="qArtist">Artist</label><input type="text" id="qArtist" data-k="qArtist" placeholder="Megadeth"></div>
         <div><label for="qTitle">Song</label><input type="text" id="qTitle" data-k="qTitle" placeholder="Song title"></div>
       </div>
-      <div class="btns"><button class="btn pri" id="findBtn" type="button">Find lyrics</button><button class="btn" id="instBtn" type="button" hidden>Install as app</button></div>
+      <div class="btns"><button class="btn pri" id="findBtn" type="button">Find lyrics</button></div>
       <p class="help" id="findMsg">Looks the song up on LRCLIB, a free library of lyrics already timed to the music. This works in the desktop app version of this page.</p>
       <div id="found"></div>
       <label for="lyrics">Lyrics</label>
@@ -1063,12 +1063,8 @@ function appIcon(){const c=document.createElement('canvas');c.width=c.height=256
   x.fillStyle='#0b0808';x.fillRect(0,0,256,256);const g=x.createRadialGradient(128,170,10,128,170,150);g.addColorStop(0,'#ff6a1a');g.addColorStop(.5,'#a8100f');g.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=g;x.fillRect(0,0,256,256);
   x.fillStyle='#f1e9dc';x.beginPath();x.moveTo(150,22);x.lineTo(70,140);x.lineTo(122,140);x.lineTo(96,234);x.lineTo(186,104);x.lineTo(132,104);x.closePath();x.fill();return c.toDataURL('image/png')}
 async function deskUI(){
-  if(DK?.childProcess){DK.app?.dock?.setIcon(appIcon()).catch(()=>{});$('instBtn').hidden=true;$('findMsg').textContent='Looks the song up on LRCLIB, a free library of lyrics already timed to the music. The first search asks you to allow full access, which lets the app go online.';return}
-  let st=null;try{st=await DK?.install?.state()}catch(e){}
-  const b=$('instBtn');
-  if(st==='available'||(st==='installed'&&DK.install.open)){b.hidden=false;b.textContent=st==='installed'?'Open the app':'Install as app';
-    b.onclick=async()=>{try{const r=await DK.install[st==='installed'?'open':'request']();if(r==='installed'){$('findMsg').textContent='Installing. Open the new app, then press Find lyrics there.';st='installed';b.textContent='Open the app'}}catch(e){}}}
-  else $('findMsg').textContent='Looks the song up on LRCLIB, a free library of timed lyrics. This only works in the desktop app version of this page, which you install from the Claude desktop app.';
+  if(DK?.childProcess){DK.app?.dock?.setIcon(appIcon()).catch(()=>{});$('findMsg').textContent='Looks the song up on LRCLIB, a free library of lyrics already timed to the music. The first search asks you to allow full access, which lets the app go online.';return}
+  $('findMsg').textContent='Looks the song up on LRCLIB, a free library of timed lyrics. It works in the app from vagend.github.io/VideoMaker, not inside Claude.';
 }
 
 /* ---------- UI ---------- */
@@ -1142,12 +1138,6 @@ function start(d){
   if(STANDALONE&&/^https?:$/.test(location.protocol)){
     const ln=document.createElement('link');ln.rel='manifest';ln.href='manifest.webmanifest';document.head.append(ln);
     navigator.serviceWorker?.register('sw.js').catch(()=>{});
-    let ev=null;const pb=$('pwaBtn');
-    const inApp=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true;
-    addEventListener('beforeinstallprompt',e=>{e.preventDefault();if(inApp())return;ev=e;pb.hidden=false});
-    matchMedia('(display-mode: standalone)').addEventListener?.('change',()=>{if(inApp())pb.hidden=true});
-    addEventListener('appinstalled',()=>{pb.hidden=true;ev=null});
-    pb.onclick=async()=>{if(!ev)return;ev.prompt();try{await ev.userChoice}catch(e){}ev=null;pb.hidden=true};
   }
   const wait=dk?Promise.race([dk,new Promise(r=>setTimeout(r,4000))]):Promise.resolve();
   wait.then(()=>stInit()).then(restoreLast).catch(()=>{});

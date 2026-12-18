@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Metal lyric video maker</title>
-<meta name="claude:search" content="A lyric video maker for heavy metal songs. Load a song, paste or tap-sync lyrics, pick an animated background such as hellfire, a lightning storm, a black blizzard, a nuclear wasteland, a rune sigil, album art blazing with light rays and fire, a spectrum visualizer or your own album cover, choose a metal font and how the lyrics hit the screen, then record a video file. In its desktop app version it finds timed lyrics automatically from LRCLIB. Dark, fiery, thrash and melodic death metal look.">
+<meta name="claude:search" content="A lyric video maker for heavy metal songs. Load a song, paste or tap-sync lyrics, pick an animated background such as hellfire, a lightning storm, a black blizzard, a nuclear wasteland, a rune sigil, album art blazing with light rays and fire, a spectrum visualizer or your own album cover, choose a metal font and how the lyrics hit the screen, then record a video file. It finds timed lyrics automatically from LRCLIB. Dark, fiery, thrash and melodic death metal look.">
 <script type="application/json" id="claude-artifacts-manifest">{"permissions": ["full-access"]}</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -741,7 +741,7 @@ async function startRec(){
 function stopRec(cancel){if(!rec||rec.stopping)return;rec.cancel=cancel;rec.stopping=true;pause();try{rec.r.stop()}catch(e){rec=null;recUI()}}
 function recUI(){$('recBtn').disabled=!!rec;$('cancelBtn').hidden=!rec;$('recBtn').textContent=rec?'Recording…':'Record video';if(!rec)$('recBar').style.width='0%'}
 function slug(x){return (x||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'lyric-video'}
-function saveUI(){$('saveBtn').hidden=!DL;$('saveMsg').textContent=DL?'':'Saving straight from this page is not available here. Right-click the video above and choose Save video as.'}
+function saveUI(){const ok=DL||STANDALONE;$('saveBtn').hidden=!ok;$('saveMsg').textContent=ok?'':'Saving straight from this page is not available here. Right-click the video above and choose Save video as.'}
 
 /* ---------- tap sync ---------- */
 let sync=null;
@@ -766,7 +766,7 @@ function finishSync(apply=true){
 function guessFromName(n){n=n.replace(/\.[^.]+$/,'').replace(/[\[(][^\])]*[\])]/g,'').replace(/_/g,' ').trim();const i=n.indexOf(' - ');
   const a=i>0?n.slice(0,i).trim():'',t=(i>0?n.slice(i+3):n).replace(/^\d+[\s.-]+/,'').trim();
   if(a){S.qArtist=a;$('qArtist').value=a}if(t){S.qTitle=t;$('qTitle').value=t}save()}
-async function autoFind(){try{if(!DK?.childProcess||S.lyrics!==DEF.lyrics&&S.lyrics.trim())return;if(await DK.permissions.state('full-access')!=='granted')return;
+async function autoFind(){try{if(!canLook()||S.lyrics!==DEF.lyrics&&S.lyrics.trim())return;if(!STANDALONE&&await DK.permissions.state('full-access')!=='granted')return;
   await new Promise(r=>{if(isFinite(audio.duration))r();else audio.addEventListener('loadedmetadata',r,{once:true})});findLyrics(true)}catch(e){}}
 function loadAudio(f){if(!f)return;guessFromName(f.name);setTimeout(autoFind,0);audio.src=URL.createObjectURL(f);hasAudio=true;clock.playing=false;audio.load();$('audName').textContent='Loaded: '+f.name;$('srcNote').textContent='Song loaded: the scene now moves with the music.';setPlayUI();expInfo()}
 function loadImage(f){if(!f)return;const img=new Image();img.onload=()=>{coverImg=img;$('imgName').textContent='Loaded: '+f.name;for(const k in scState)if(k==='cover'||k==='viz'||k==='blaze')delete scState[k];['cover','viz','blaze'].forEach(drawThumb)};img.src=URL.createObjectURL(f)}
@@ -781,6 +781,12 @@ scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');
 
 /* ---------- LRCLIB via desktop app ---------- */
 let DK=null;
+const STANDALONE=!window.claude;
+const canLook=()=>STANDALONE||!!DK?.childProcess;
+async function getJson(url){
+  if(DK?.childProcess)return JSON.parse(await curlGet(url));
+  const r=await fetch(url);if(r.status===404)return null;if(!r.ok)throw new Error('LRCLIB said '+r.status);return r.json();
+}
 function curlGet(url){return new Promise(async(res,rej)=>{let win=false;try{win=(await DK.os.platform())==='win32'}catch(e){}
   const p=DK.childProcess.spawn(win?'curl.exe':'curl',['-s','-L','--max-time','20','-A','MetalLyricVideoMaker/1.0',url]);
   let out='',err='';p.stdout.on('data',c=>out+=c);p.stderr.on('data',c=>err+=c);p.on('error',rej);
@@ -788,17 +794,17 @@ function curlGet(url){return new Promise(async(res,rej)=>{let win=false;try{win=
 let foundList=[];
 async function findLyrics(auto){
   const msg=$('findMsg');
-  if(!DK?.childProcess){msg.textContent='Finding lyrics needs the desktop app version of this page. Install it with the button above, from the Claude desktop app.';return}
+  if(!canLook()){msg.textContent='Finding lyrics needs the desktop app version of this page, or the website version. Install it with the button above, from the Claude desktop app.';return}
   const ar=($('qArtist').value||'').trim(),ti=($('qTitle').value||'').trim()||S.title;
   if(!ti){msg.textContent='Type the song title first.';return}
   msg.textContent='Searching LRCLIB…';$('found').textContent='';$('findBtn').disabled=true;
   try{
     const dur=hasAudio&&isFinite(audio.duration)?audio.duration:null;
     let exact=null;
-    if(ar&&dur){try{const r=JSON.parse(await curlGet('https://lrclib.net/api/get?artist_name='+encodeURIComponent(ar)+'&track_name='+encodeURIComponent(ti)+'&duration='+Math.round(dur)));if(r&&r.id&&r.syncedLyrics)exact=r}catch(e){}}
+    if(ar&&dur){try{const r=(await getJson('https://lrclib.net/api/get?artist_name='+encodeURIComponent(ar)+'&track_name='+encodeURIComponent(ti)+'&duration='+Math.round(dur)))||null;if(r&&r.id&&r.syncedLyrics)exact=r}catch(e){}}
     if(exact){foundList=[exact];useFound(0);$('findMsg').textContent='Found timed lyrics that match your song’s length. Wrong version? Press Find lyrics again to pick another.';foundList=[];if(auto)return}
     const q='https://lrclib.net/api/search?track_name='+encodeURIComponent(ti)+(ar?'&artist_name='+encodeURIComponent(ar):'');
-    let res=JSON.parse(await curlGet(q));
+    let res=await getJson(q);
     if(!Array.isArray(res))res=[];
     res=res.filter(r=>!r.instrumental&&(r.syncedLyrics||r.plainLyrics));
     res.sort((a,b)=>(!!b.syncedLyrics-!!a.syncedLyrics)||(dur?Math.abs((a.duration||0)-dur)-Math.abs((b.duration||0)-dur):0));
@@ -875,8 +881,11 @@ $('lateBtn').addEventListener('click',()=>shiftTimes(.5));
 ['qArtist','qTitle'].forEach(id=>$(id).addEventListener('keydown',e=>{if(e.key==='Enter')findLyrics(false)}));
 $('cancelBtn').addEventListener('click',()=>stopRec(true));
 $('saveBtn').addEventListener('click',async()=>{
-  if(!DL||!resultBlob)return;$('saveMsg').textContent='Saving…';
-  try{await DL.save({filename:`${slug(S.band)}-${slug(S.title)}.${resultType.includes('mp4')?'mp4':'webm'}`,data:resultBlob});$('saveMsg').textContent='Saved.'}
+  if(!resultBlob)return;
+  const fn=`${slug(S.band)}-${slug(S.title)}.${resultType.includes('mp4')?'mp4':'webm'}`;
+  if(STANDALONE&&!DL){const a=document.createElement('a');a.href=URL.createObjectURL(resultBlob);a.download=fn;document.body.append(a);a.click();a.remove();$('saveMsg').textContent='Saved to your downloads.';return}
+  if(!DL)return;$('saveMsg').textContent='Saving…';
+  try{await DL.save({filename:fn,data:resultBlob});$('saveMsg').textContent='Saved.'}
   catch(e){$('saveMsg').textContent='The save did not go through. Try again, or right-click the video and choose Save video as.'}
 });
 addEventListener('keydown',e=>{
@@ -896,6 +905,7 @@ function start(d){
   document.fonts.addEventListener?.('loadingdone',()=>LC.clear());
   window.claude?.hot?.snapshot?.(()=>({S}));
   window.claude?.use?.('downloads')?.then(x=>{DL=x;saveUI()}).catch(()=>{});
+  if(STANDALONE)$('findMsg').textContent='Looks the song up on LRCLIB, a free library of lyrics already timed to the music.';
   window.claude?.use?.('desktop')?.then(x=>{DK=x;deskUI()}).catch(()=>{});
   saveUI();
 }

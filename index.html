@@ -1143,7 +1143,9 @@ function start(d){
     const ln=document.createElement('link');ln.rel='manifest';ln.href='manifest.webmanifest';document.head.append(ln);
     navigator.serviceWorker?.register('sw.js').catch(()=>{});
     let ev=null;const pb=$('pwaBtn');
-    addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;pb.hidden=false});
+    const inApp=()=>matchMedia('(display-mode: standalone)').matches||matchMedia('(display-mode: window-controls-overlay)').matches||navigator.standalone===true;
+    addEventListener('beforeinstallprompt',e=>{e.preventDefault();if(inApp())return;ev=e;pb.hidden=false});
+    matchMedia('(display-mode: standalone)').addEventListener?.('change',()=>{if(inApp())pb.hidden=true});
     addEventListener('appinstalled',()=>{pb.hidden=true;ev=null});
     pb.onclick=async()=>{if(!ev)return;ev.prompt();try{await ev.userChoice}catch(e){}ev=null;pb.hidden=true};
   }

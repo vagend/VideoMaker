@@ -115,7 +115,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
     </nav>
 
     <div class="pane" id="p-song">
-      <div id="stRow"><p class="help" id="stNote">Checking where your files can be saved…</p><button class="btn" id="stBtn" type="button" hidden></button></div>
+      <div id="stRow"><p class="help" id="stNote">Checking where your files can be saved…</p><button class="btn" id="stBtn" type="button" hidden></button><button class="btn pri" id="pwaBtn" type="button" hidden>Install as app</button></div>
       <span class="lbl">Song file</span>
       <div class="btns" style="margin-top:0">
         <span class="btn pri file">Choose audio file<input type="file" id="audIn" accept="audio/*"></span>
@@ -891,8 +891,14 @@ const cleanName=n=>(String(n||'file').replace(/[\\/:*?"<>|\x00-\x1f]+/g,'-').rep
 const jp=(...a)=>a.join(STO.sep);
 const lk=k=>STO.mode+':'+k;
 function stNote(t){$('stNote').textContent=t}
-function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('metal-lyric-video-files',1);r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id',autoIncrement:true});r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
-function idbDo(mode,fn){return new Promise((res,rej)=>{const t=STO.db.transaction('files',mode);const r=fn(t.objectStore('files'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+function idbOpen(){return new Promise((res,rej)=>{const r=indexedDB.open('metal-lyric-video-files',2);r.onupgradeneeded=()=>{const d=r.result;if(!d.objectStoreNames.contains('files'))d.createObjectStore('files',{keyPath:'id',autoIncrement:true});if(!d.objectStoreNames.contains('meta'))d.createObjectStore('meta')};r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)})}
+function idbDo(mode,fn,store='files'){return new Promise((res,rej)=>{const t=STO.db.transaction(store,mode);const r=fn(t.objectStore(store));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})}
+const FOLDER=()=>STO.mode==='disk'||STO.mode==='dir';
+async function dsub(sub){return STO.dir.getDirectoryHandle(sub,{create:true})}
+async function fExists(sub,n){if(STO.mode==='disk')return DK.fs.exists(jp(STO.root,sub,n));try{await (await dsub(sub)).getFileHandle(n);return true}catch(e){return false}}
+async function fWrite(sub,n,blob){if(STO.mode==='disk')return DK.fs.writeFile(jp(STO.root,sub,n),new Uint8Array(await blob.arrayBuffer()));const fh=await (await dsub(sub)).getFileHandle(n,{create:true});const w=await fh.createWritable();await w.write(blob);await w.close()}
+async function uniq(sub,name){let nm=name,i=2;const dot=name.lastIndexOf('.'),base=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';while(await fExists(sub,nm))nm=`${base} (${i++})${ext}`;return nm}
+async function dirInit(h){STO.dir=h;STO.where='your “'+h.name+'” folder';for(const k in KF)await h.getDirectoryHandle(KF[k],{create:true});STO.mode='dir'}
 async function diskInit(){
   const pf=await DK.os.platform();STO.sep=pf==='win32'?'\\':'/';const home=await DK.os.homedir(),top=pf==='darwin'?'Movies':'Videos';
   STO.root=jp(home,top,'Metal Lyric Video Maker');STO.where=top+' › Metal Lyric Video Maker';
@@ -903,6 +909,8 @@ async function stInit(){
   if(DK?.fs){let g='';try{g=await DK.permissions.state('full-access')}catch(e){}
     if(g==='granted'){try{await diskInit();await stRefresh();stUI();return}catch(e){}}}
   if(!STO.db){try{STO.db=await idbOpen();navigator.storage?.persist?.().catch(()=>{})}catch(e){STO.db=null}}
+  if(STO.db&&STANDALONE&&window.showDirectoryPicker){try{const h=await idbDo('readonly',st=>st.get('dir'),'meta');STO.handle=h||null;
+    if(h&&await h.queryPermission({mode:'readwrite'})==='granted'){await dirInit(h);await stRefresh();stUI();return}}catch(e){}}
   STO.mode=STO.db?'idb':'none';await stRefresh();stUI();
 }
 async function stRefresh(only){
@@ -911,6 +919,8 @@ async function stRefresh(only){
       if(STO.mode==='disk'){const dir=jp(STO.root,KF[kind]);
         for(const e of await DK.fs.readdir(dir)){if(!e.isFile||e.name.startsWith('.')||!mimeOf(e.name).startsWith(KT[kind]))continue;
           try{const st=await DK.fs.stat(jp(dir,e.name));L.push({id:e.name,name:e.name,size:st.size,t:st.mtimeMs})}catch(x){}}}
+      else if(STO.mode==='dir'){const d=await dsub(KF[kind]);
+        for await(const [n,h] of d.entries()){if(h.kind!=='file'||n.startsWith('.')||!mimeOf(n).startsWith(KT[kind]))continue;const f=await h.getFile();L.push({id:n,name:n,size:f.size,t:f.lastModified})}}
       else if(STO.mode==='idb'){L=((await idbDo('readonly',st=>st.getAll()))||[]).filter(r=>r.kind===kind).map(r=>({id:r.id,name:r.name,size:r.size,t:r.t}))}
     }catch(e){}
     L.sort((a,b)=>b.t-a.t);STO.items[kind]=L;libUI(kind)}
@@ -918,11 +928,9 @@ async function stRefresh(only){
 async function stPut(kind,blob,name){
   name=cleanName(name);if(!/\.[a-z0-9]{2,4}$/i.test(name)&&EXT[blob.type])name+='.'+EXT[blob.type];
   const L=STO.items[kind];
-  if(STO.mode==='disk'){
+  if(FOLDER()){
     const same=L.find(x=>x.name===name);if(same&&same.size===blob.size)return same.id;
-    let nm=name,i=2;const dot=name.lastIndexOf('.'),base=dot>0?name.slice(0,dot):name,ext=dot>0?name.slice(dot):'';
-    while(await DK.fs.exists(jp(STO.root,KF[kind],nm)))nm=`${base} (${i++})${ext}`;
-    await DK.fs.writeFile(jp(STO.root,KF[kind],nm),new Uint8Array(await blob.arrayBuffer()));return nm}
+    const nm=await uniq(KF[kind],name);await fWrite(KF[kind],nm,blob);return nm}
   if(STO.mode==='idb'){
     const same=L.find(x=>x.name===name&&x.size===blob.size);if(same)return same.id;
     return idbDo('readwrite',st=>st.add({kind,name,size:blob.size,type:blob.type||mimeOf(name),t:Date.now(),blob}))}
@@ -930,11 +938,12 @@ async function stPut(kind,blob,name){
 }
 async function stGet(kind,id){
   if(STO.mode==='disk'){const b=await DK.fs.readFile(jp(STO.root,KF[kind],id));return new File([b],id,{type:mimeOf(id)})}
+  if(STO.mode==='dir'){const f=await (await (await dsub(KF[kind])).getFileHandle(id)).getFile();return new File([f],id,{type:mimeOf(id)})}
   const r=await idbDo('readonly',st=>st.get(id));if(!r)throw new Error('ENOENT');return new File([r.blob],r.name,{type:r.type})}
-async function stDel(kind,id){if(STO.mode==='disk')return DK.shell.trashItem(jp(STO.root,KF[kind],id));return idbDo('readwrite',st=>st.delete(id))}
+async function stDel(kind,id){if(STO.mode==='disk')return DK.shell.trashItem(jp(STO.root,KF[kind],id));if(STO.mode==='dir')return (await dsub(KF[kind])).removeEntry(id);return idbDo('readwrite',st=>st.delete(id))}
 function keep(kind,blob,name,o){
   if(o&&o.id!=null){S.last[lk(kind)]=o.id;save();libUI(kind);return}
-  if(STO.mode!=='disk'&&STO.mode!=='idb')return;
+  if(!FOLDER()&&STO.mode!=='idb')return;
   stPut(kind,blob,name).then(async id=>{if(id==null)return;S.last[lk(kind)]=id;save();await stRefresh(kind)})
     .catch(e=>{const m=String(e&&(e.message||e.name)||e);stNote(/quota/i.test(m)?'Your browser is out of room to save that file. Remove some saved files below each list, then load it again.':'Could not save '+name+': '+m.slice(0,120))});
 }
@@ -952,7 +961,7 @@ function libUI(kind){
   for(const it of L){const row=document.createElement('div');row.className='it';
     const b=document.createElement('button');b.type='button';b.className='btn ld';b.textContent=`${it.name} · ${mb(it.size)}`;b.title=it.name;b.setAttribute('aria-pressed',String(S.last[lk(kind)]===it.id));
     b.onclick=()=>openSaved(kind,it.id,false);
-    const lab=STO.mode==='disk'?'Move to Trash':'Remove';
+    const lab=STO.mode==='disk'?'Move to Trash':STO.mode==='dir'?'Delete file':'Remove';
     const x=document.createElement('button');x.type='button';x.className='btn';x.textContent='✕';x.title=lab;x.setAttribute('aria-label',`${lab}: ${it.name}`);
     x.onclick=async()=>{if(!x.dataset.sure){x.dataset.sure='1';x.textContent=lab+'?';setTimeout(()=>{delete x.dataset.sure;x.textContent='✕'},3000);return}
       try{await stDel(kind,it.id);if(S.last[lk(kind)]===it.id){S.last[lk(kind)]=null;save()}}catch(e){stNote('Could not remove it: '+String(e.message||e).slice(0,100))}
@@ -964,26 +973,34 @@ function stUI(){
   const b=$('stBtn');b.hidden=true;b.onclick=null;
   if(STO.mode==='disk'){stNote(`Songs, videos and pictures you load are saved in ${STO.where} on this computer. Finished lyric videos go in its Finished videos folder.`);
     b.hidden=false;b.textContent='Show folder';b.onclick=()=>DK.shell.openPath(STO.root).catch(()=>DK.shell.showItemInFolder(jp(STO.root,KF.song)).catch(()=>{}))}
+  else if(STO.mode==='dir'){stNote(`Songs, videos and pictures you load are saved in ${STO.where}, in its Songs, Backgrounds, Covers and Logos folders. Finished lyric videos go in its Finished videos folder.`);
+    b.hidden=false;b.textContent='Change folder';b.onclick=pickDir}
+  else if(STANDALONE&&window.showDirectoryPicker&&STO.db){
+    if(STO.handle){stNote(`Your files are in your “${STO.handle.name}” folder. The browser needs your OK again to use it.`);b.hidden=false;b.textContent='Reconnect folder';b.onclick=reconnect}
+    else{stNote('Songs, videos and pictures you load are saved in this browser. Pick a folder to keep them as real files on your computer instead, with finished videos saved there by themselves.');b.hidden=false;b.textContent='Save to a folder';b.onclick=pickDir}}
   else if(DK?.fs){stNote('Files you load are saved inside this app for now. Allow full access to keep them as real files in a folder on your computer, and to save finished videos there by themselves.');
     b.hidden=false;b.textContent='Save to a folder';b.onclick=toDisk}
   else if(STO.mode==='idb')stNote('Songs, videos and pictures you load are saved in this browser, so they’re here next time. Clearing your browsing data deletes them.');
   else stNote('This view can’t keep your files. They stay only until you close the page.');
 }
+async function migrateIdb(){
+  const old=STO.db?((await idbDo('readonly',st=>st.getAll()))||[]):[],was={...S.last};
+  for(const r of old){try{const nm=await stPut(r.kind,r.blob,r.name);if(was['idb:'+r.kind]===r.id)S.last[lk(r.kind)]=nm;await stRefresh(r.kind)}catch(e){}}
+  save();stUI();for(const k of Object.keys(KN))libUI(k)}
+async function useDir(h){const was=STO.mode;await dirInit(h);await idbDo('readwrite',st=>st.put(h,'dir'),'meta');STO.handle=h;await stRefresh();if(was==='idb')await migrateIdb();stUI();if(was!=='dir')restoreLast()}
+async function pickDir(){let h;try{h=await showDirectoryPicker({id:'mlvm',mode:'readwrite',startIn:'videos'})}catch(e){return}
+  try{await useDir(h)}catch(e){stNote('Could not use that folder: '+String(e.message||e).slice(0,120))}}
+async function reconnect(){try{if(await STO.handle.requestPermission({mode:'readwrite'})==='granted')await useDir(STO.handle);else stNote('The browser wasn’t allowed to use the folder, so files are saved in the browser for now.')}catch(e){stNote('Could not reconnect the folder: '+String(e.message||e).slice(0,120))}}
 async function toDisk(){
   try{const r=await DK.permissions.request(['full-access']);if(r['full-access']!=='granted'){stNote(r['full-access']==='denied'?'Full access was turned down, so files stay inside the app. You can change that in the app’s Permissions.':'Full access isn’t available right now. Try again in a moment.');return}
-    const old=STO.db?((await idbDo('readonly',st=>st.getAll()))||[]):[],was={...S.last};
-    await diskInit();await stRefresh();
-    for(const r of old){try{const nm=await stPut(r.kind,r.blob,r.name);if(was['idb:'+r.kind]===r.id)S.last['disk:'+r.kind]=nm;await stRefresh(r.kind)}catch(e){}}
-    save();stUI();for(const k of Object.keys(KN))libUI(k);
+    await diskInit();await stRefresh();await migrateIdb();
   }catch(e){stNote('Could not set up the folder: '+String(e.message||e).slice(0,120))}
 }
 function outName(){return `${slug(S.band)}-${slug(S.title)}.${resultType.includes('mp4')?'mp4':'webm'}`}
 async function autoSaveOut(){
-  $('showOut').hidden=true;if(STO.mode!=='disk'||!resultBlob)return;
-  try{const fn=outName(),dot=fn.lastIndexOf('.');let nm=fn,i=2;
-    while(await DK.fs.exists(jp(STO.root,KF.out,nm)))nm=`${fn.slice(0,dot)} (${i++})${fn.slice(dot)}`;
-    const path=jp(STO.root,KF.out,nm);await DK.fs.writeFile(path,new Uint8Array(await resultBlob.arrayBuffer()));
-    $('saveMsg').textContent=`Saved as ${nm} in ${STO.where} › ${KF.out}.`;const sb=$('showOut');sb.hidden=false;
+  $('showOut').hidden=true;if(!FOLDER()||!resultBlob)return;
+  try{const nm=await uniq(KF.out,outName());await fWrite(KF.out,nm,resultBlob);
+    $('saveMsg').textContent=`Saved as ${nm} in ${STO.where} › ${KF.out}.`;if(STO.mode!=='disk')return;const path=jp(STO.root,KF.out,nm);const sb=$('showOut');sb.hidden=false;
     sb.textContent=(await DK.os.platform())==='darwin'?'Show in Finder':'Show in folder';sb.onclick=()=>DK.shell.showItemInFolder(path).catch(()=>{});
   }catch(e){$('saveMsg').textContent='Could not save it to your folder by itself ('+String(e.message||e).slice(0,80)+'). Use Save video file instead.'}
 }
@@ -1122,6 +1139,14 @@ function start(d){
   if(STANDALONE)$('findMsg').textContent='Looks the song up on LRCLIB, a free library of lyrics already timed to the music.';
   const dk=window.claude?.use?.('desktop')?.then(x=>{DK=x;deskUI()}).catch(()=>{});
   saveUI();
+  if(STANDALONE&&/^https?:$/.test(location.protocol)){
+    const ln=document.createElement('link');ln.rel='manifest';ln.href='manifest.webmanifest';document.head.append(ln);
+    navigator.serviceWorker?.register('sw.js').catch(()=>{});
+    let ev=null;const pb=$('pwaBtn');
+    addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;pb.hidden=false});
+    addEventListener('appinstalled',()=>{pb.hidden=true;ev=null});
+    pb.onclick=async()=>{if(!ev)return;ev.prompt();try{await ev.userChoice}catch(e){}ev=null;pb.hidden=true};
+  }
   const wait=dk?Promise.race([dk,new Promise(r=>setTimeout(r,4000))]):Promise.resolve();
   wait.then(()=>stInit()).then(restoreLast).catch(()=>{});
   dk?.then(async()=>{if(DK?.fs&&STO.mode!=='disk'&&STO.mode){const m=STO.mode;await stInit();if(STO.mode==='disk'&&m!=='disk')restoreLast()}});

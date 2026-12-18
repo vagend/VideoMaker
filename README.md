@@ -20,6 +20,8 @@ A one-page lyric video generator for heavy metal songs. Load a song, get the lyr
 
 `index.html` is the whole app: plain HTML, CSS and JavaScript, no build step.
 
+- **Install from GitHub (recommended):** open https://vagend.github.io/VideoMaker/ in Chrome or Edge and press **Install as app** at the top of the Song tab (or the install icon in the address bar). In Safari on a Mac use **File → Add to Dock**. It gets its own window and icon, works offline, and updates itself whenever this repo changes. Lyrics come straight from LRCLIB.
+- **Saving to a folder:** in the installed app (Chrome or Edge), press **Save to a folder** and pick a folder, for example Movies. Songs, background videos, covers and logos are kept there as normal files, and finished videos are saved to its `Finished videos` folder by themselves. Chrome may ask you to press **Reconnect folder** when you reopen the app. Safari keeps files in its own storage instead.
 - **Website (GitHub Pages):** https://vagend.github.io/VideoMaker/. Lyrics come straight from LRCLIB and videos save as normal downloads. Your songs and videos stay on your computer.
 - **Claude artifact:** https://claude.ai/artifact/Dh5bp5h85jU8EtkSyxXJHu. Claude blocks artifact pages from going online, so lyric lookup there only works if you install it as a desktop app from the Claude desktop app.
 - **Offline copy:** download `index.html` and open it in a browser.

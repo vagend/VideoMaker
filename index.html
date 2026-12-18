@@ -206,6 +206,9 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
     <div class="pane" id="p-text" hidden>
       <span class="lbl">Font</span>
       <div class="opts" id="fonts"></div>
+      <div class="btns"><span class="btn file">Add your own font<input type="file" id="fontIn" accept=".ttf,.otf,.woff,.woff2,font/*" multiple></span></div>
+      <p class="help" id="fontName">TTF, OTF or WOFF files, from your computer or sites like dafont.com. They're saved, so they're here next time.</p>
+      <div class="lib" id="lib-font"></div>
       <span class="lbl">How lyrics appear</span>
       <div class="opts" id="anims"></div>
       <div class="row">
@@ -861,6 +864,15 @@ async function loadImageUrl(u){
 $('audIn').addEventListener('change',e=>loadAudio(e.target.files[0]));
 function loadLogo(f,o={}){if(!f)return;const img=new Image();img.onload=()=>{logoImg=img;$('logoName').textContent='Logo loaded: '+f.name;$('logoClear').hidden=false;keep('logo',f,f.name,o);if(!o.restore&&!S.banner){S.banner=true;$('banner').checked=true;onChange('banner')}};img.src=URL.createObjectURL(f)}
 $('logoIn').addEventListener('change',e=>loadLogo(e.target.files[0]));
+async function loadFont(f,o={}){if(!f)return;
+  const base=(f.name||'font').replace(/\.[^.]+$/,''),fam='MLVM '+(base.replace(/[^\w \-]/g,'').trim().slice(0,40)||'font');
+  try{
+    if(!FONTS.some(x=>x.n===fam)){const ff=new FontFace(fam,await f.arrayBuffer());await ff.load();document.fonts.add(ff);FONTS.push({n:fam,l:base,custom:true});renderFonts()}
+    if(o.restore){if(S.font===fam){LC.clear();renderFonts()}return}
+    keep('font',f,f.name,o);pick('font',fam);renderFonts();LC.clear();$('fontName').textContent='Added: '+base+'. It’s picked now, and saved for next time.';
+  }catch(e){if(!o.restore)$('fontName').textContent='“'+(f.name||'That file')+'” isn’t a font this browser can use. Try a TTF, OTF or WOFF file.'}
+}
+$('fontIn').addEventListener('change',async e=>{for(const f of e.target.files)await loadFont(f);e.target.value=''});
 $('logoClear').addEventListener('click',()=>{logoImg=null;S.last[lk('logo')]=null;save();libUI('logo');$('logoIn').value='';$('logoClear').hidden=true;$('logoName').textContent='Using the band name in your chosen font.'});
 $('imgIn').addEventListener('change',e=>loadImage(e.target.files[0]));
 $('vidIn').addEventListener('change',e=>loadVideo(e.target.files[0]));
@@ -875,15 +887,15 @@ addEventListener('paste',e=>{
 const scr=$('screen');
 scr.addEventListener('dragover',e=>{e.preventDefault();scr.classList.add('drag')});
 scr.addEventListener('dragleave',()=>scr.classList.remove('drag'));
-scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');const fs=[...e.dataTransfer.files];for(const f of fs){if(f.type.startsWith('audio'))loadAudio(f);else if(f.type.startsWith('image'))loadImage(f);else if(f.type.startsWith('video'))loadVideo(f)}
+scr.addEventListener('drop',e=>{e.preventDefault();scr.classList.remove('drag');const fs=[...e.dataTransfer.files];for(const f of fs){if(f.type.startsWith('audio'))loadAudio(f);else if(f.type.startsWith('image'))loadImage(f);else if(f.type.startsWith('video'))loadVideo(f);else if(/\.(ttf|otf|woff2?)$/i.test(f.name))loadFont(f)}
   if(!fs.length){const u=(e.dataTransfer.getData('text/uri-list')||e.dataTransfer.getData('text')||'').split('\n')[0].trim();if(u){$('imgUrl').value=u;loadImageUrl(u)}}});
 
 /* ---------- saved files: a real folder in the desktop app, browser storage elsewhere ---------- */
-const KF={song:'Songs',video:'Backgrounds',cover:'Covers',logo:'Logos',out:'Finished videos'};
-const KN={song:'songs',video:'background videos',cover:'covers',logo:'logos'};
-const KT={song:'audio/',video:'video/',cover:'image/',logo:'image/'};
-const STO={mode:'',root:'',sep:'/',db:null,where:'',items:{song:[],video:[],cover:[],logo:[]}};
-const MIME={mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',mkv:'video/x-matroska',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif'};
+const KF={song:'Songs',video:'Backgrounds',cover:'Covers',logo:'Logos',font:'Fonts',out:'Finished videos'};
+const KN={song:'songs',video:'background videos',cover:'covers',logo:'logos',font:'fonts'};
+const KT={song:'audio/',video:'video/',cover:'image/',logo:'image/',font:'font/'};
+const STO={mode:'',root:'',sep:'/',db:null,where:'',items:{song:[],video:[],cover:[],logo:[],font:[]}};
+const MIME={ttf:'font/ttf',otf:'font/otf',woff:'font/woff',woff2:'font/woff2',mp3:'audio/mpeg',m4a:'audio/mp4',aac:'audio/aac',wav:'audio/wav',ogg:'audio/ogg',oga:'audio/ogg',opus:'audio/ogg',flac:'audio/flac',mp4:'video/mp4',m4v:'video/mp4',mov:'video/quicktime',webm:'video/webm',mkv:'video/x-matroska',png:'image/png',jpg:'image/jpeg',jpeg:'image/jpeg',gif:'image/gif',webp:'image/webp',avif:'image/avif'};
 const EXT={'audio/mpeg':'mp3','audio/mp4':'m4a','audio/wav':'wav','audio/ogg':'ogg','audio/flac':'flac','video/mp4':'mp4','video/quicktime':'mov','video/webm':'webm','image/png':'png','image/jpeg':'jpg','image/gif':'gif','image/webp':'webp'};
 const mimeOf=n=>MIME[(String(n).split('.').pop()||'').toLowerCase()]||'';
 const mb=b=>b>=1048576?(b/1048576).toFixed(1)+' MB':Math.max(1,Math.round(b/1024))+' KB';
@@ -949,11 +961,11 @@ function keep(kind,blob,name,o){
 }
 async function openSaved(kind,id,restore){
   try{const f=await stGet(kind,id),o={id,restore};
-    if(kind==='song')await loadAudio(f,o);else if(kind==='video')loadVideo(f,o);else if(kind==='cover')loadImage(f,f.name,o);else loadLogo(f,o)}
+    if(kind==='font')await loadFont(f,o);else if(kind==='song')await loadAudio(f,o);else if(kind==='video')loadVideo(f,o);else if(kind==='cover')loadImage(f,f.name,o);else loadLogo(f,o)}
   catch(e){if(restore){S.last[lk(kind)]=null;save();return}
     const m=String(e.message||e);stNote(m.startsWith('EFBIG')?'That file is too big for the app to open from its folder. Load it with the Choose button instead.':'Could not open it: '+m.slice(0,120));await stRefresh(kind)}
 }
-function restoreLast(){for(const kind of Object.keys(KN)){const id=S.last[lk(kind)];if(id!=null&&STO.items[kind].some(x=>x.id===id))openSaved(kind,id,true)}}
+function restoreLast(){for(const it of STO.items.font)openSaved('font',it.id,true);for(const kind of Object.keys(KN)){if(kind==='font')continue;const id=S.last[lk(kind)];if(id!=null&&STO.items[kind].some(x=>x.id===id))openSaved(kind,id,true)}}
 function libUI(kind){
   const box=$('lib-'+kind);if(!box)return;box.textContent='';const L=STO.items[kind]||[];if(!L.length)return;
   const h=document.createElement('div');h.className='ll';h.textContent=`Saved ${KN[kind]}: click one to use it`;
@@ -1077,11 +1089,15 @@ function onChange(k){
   save();
 }
 function pick(k,v){S[k]=v;document.querySelectorAll(`[data-pick="${k}"]`).forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===v));onChange(k)}
+function renderFonts(){const box=$('fonts');box.textContent='';
+  for(const f of FONTS){const b=document.createElement('button');b.type='button';b.className='opt fnt';b.dataset.pick='font';b.dataset.v=f.n;
+    b.style.fontFamily=`"${f.n}",serif`;b.style.fontWeight=f.w||400;b.textContent=f.l||f.n;b.setAttribute('aria-pressed',S.font===f.n);
+    b.addEventListener('click',()=>pick('font',f.n));box.append(b)}}
 function buildUI(){
   $('scenes').innerHTML=SCENES.map(([v,l])=>`<button type="button" class="opt scn" data-pick="scene" data-v="${v}"><canvas width="240" height="135" id="th-${v}"></canvas>${l}</button>`).join('');
-  $('fonts').innerHTML=FONTS.map(f=>`<button type="button" class="opt fnt" data-pick="font" data-v="${f.n}" style="font-family:'${f.n}',serif;font-weight:${f.w||400}">${f.l||f.n}</button>`).join('');
+  renderFonts();
   $('anims').innerHTML=ANIMS.map(([v,l])=>`<button type="button" class="opt" data-pick="anim" data-v="${v}">${l}</button>`).join('');
-  document.querySelectorAll('[data-pick]').forEach(b=>{b.setAttribute('aria-pressed',S[b.dataset.pick]===b.dataset.v);b.addEventListener('click',()=>pick(b.dataset.pick,b.dataset.v))});
+  document.querySelectorAll('[data-pick]:not(.fnt)').forEach(b=>{b.setAttribute('aria-pressed',S[b.dataset.pick]===b.dataset.v);b.addEventListener('click',()=>pick(b.dataset.pick,b.dataset.v))});
   document.querySelectorAll('[data-k]').forEach(el=>{const k=el.dataset.k;if(el.type==='checkbox')el.checked=!!S[k];else el.value=S[k];
     el.addEventListener('input',()=>{S[k]=el.type==='checkbox'?el.checked:(el.type==='range'||el.type==='number')?+el.value:el.value;onChange(k)})});
   document.querySelectorAll('[data-tab]').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('[data-tab]').forEach(x=>x.setAttribute('aria-selected',x===b));document.querySelectorAll('.pane').forEach(p=>p.hidden=p.id!=='p-'+b.dataset.tab);if(b.dataset.tab==='export')expInfo()}));

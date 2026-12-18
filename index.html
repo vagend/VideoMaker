@@ -98,7 +98,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
       <span id="time">0:00 / 0:45</span>
       <button class="round ghost" id="fsBtn" type="button" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M3 3h7v2H5v5H3zm11 0h7v7h-2V5h-5zM3 14h2v5h5v2H3zm16 0h2v7h-7v-2h5z"/></svg></button>
     </div>
-    <p class="note" id="srcNote">No song loaded yet: the sample lyrics play on a silent clock and the scene pulses to a fake tempo. Sample band, title and lyrics are made up.</p>
+    <p class="note" id="srcNote">Load a song on the Song tab. Its lyrics are looked up and timed automatically.</p>
   </section>
 
   <aside>
@@ -117,8 +117,8 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
       </div>
       <p class="help" id="audName">MP3, WAV, OGG or M4A. You can also drop files onto the preview.</p>
       <div class="row">
-        <div><label for="band">Band name</label><input type="text" id="band" data-k="band"></div>
-        <div><label for="title">Song title</label><input type="text" id="title" data-k="title"></div>
+        <div><label for="band">Band name</label><input type="text" id="band" data-k="band" placeholder="Filled in from your song"></div>
+        <div><label for="title">Song title</label><input type="text" id="title" data-k="title" placeholder="Filled in from your song"></div>
       </div>
       <div class="checks"><label class="ck"><input type="checkbox" id="showTitle" data-k="showTitle">Show band and title at the start</label>
         <label class="ck"><input type="checkbox" id="banner" data-k="banner">Keep band name on top and title at the bottom</label></div>
@@ -143,7 +143,7 @@ label.ck{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;color
       <p class="help" id="findMsg">Looks the song up on LRCLIB, a free library of lyrics already timed to the music. This works in the desktop app version of this page.</p>
       <div id="found"></div>
       <label for="lyrics">Lyrics</label>
-      <textarea id="lyrics" data-k="lyrics" spellcheck="false"></textarea>
+      <textarea id="lyrics" data-k="lyrics" spellcheck="false" placeholder="Lyrics appear here when found. You can also paste them in."></textarea>
       <p class="help">One line per lyric. Start a line with a time like [01:23.50] to place it; untimed lines are spread out between timed ones. A timed blank line clears the screen for a riff or solo.</p>
       <div class="btns">
         <button class="btn pri" id="syncBtn" type="button">Tap to sync</button>
@@ -239,7 +239,7 @@ const lrc=x=>String(Math.floor(x/60)).padStart(2,'0')+':'+(x%60).toFixed(2).padS
 const FONTS=[{n:'Metal Mania'},{n:'New Rocker'},{n:'UnifrakturMaguntia',l:'Blackletter'},{n:'Pirata One'},{n:'Grenze Gotisch',w:700},{n:'Nosifer'},{n:'Eater'},{n:'Germania One'},{n:'Cinzel',w:700},{n:'Black Ops One'},{n:'Bebas Neue'},{n:'Oswald',w:600}];
 const ANIMS=[['slam','Slam'],['glitch','Glitch'],['burn','Burn in'],['shatter','Shatter'],['words','Word punch'],['type','Typewriter'],['fade','Fade']];
 const SCENES=[['cover','Album cover'],['hellfire','Hellfire'],['storm','Lightning storm'],['frost','Black blizzard'],['waste','Nuclear wasteland'],['sigil','Rune sigil'],['blaze','Blazing art'],['viz','Spectrum']];
-const SAMPLE=`[00:01.00]
+const OLD_SAMPLE=`[00:01.00]
 [00:06.00] Out of the ashes the hammer is raised
 [00:10.00] Cities of iron consumed in the blaze
 [00:14.00] Hear the machines as they roar through the night
@@ -254,7 +254,7 @@ const SAMPLE=`[00:01.00]
 [00:37.50] Wolves of the north tearing out every spark
 [00:41.50] Steel over ashes!
 [00:45.00]`;
-const DEF={scene:'hellfire',font:'Metal Mania',anim:'slam',size:7,pos:'center',color:'#f1e9dc',glowc:'#ff2a1a',glow:.6,outline:true,upper:true,overlay:'none',intens:1,react:true,bpm:180,shake:true,grain:true,vig:true,scan:false,flash:true,coverMode:'full',aspect:'16:9',res:'720',band:'Iron Hollow',qArtist:'',qTitle:'',banner:false,chrome:false,title:'Steel Over Ashes',showTitle:true,lyrics:SAMPLE};
+const DEF={scene:'hellfire',font:'Metal Mania',anim:'slam',size:7,pos:'center',color:'#f1e9dc',glowc:'#ff2a1a',glow:.6,outline:true,upper:true,overlay:'none',intens:1,react:true,bpm:180,shake:true,grain:true,vig:true,scan:false,flash:true,coverMode:'full',aspect:'16:9',res:'720',band:'',qArtist:'',qTitle:'',qAlbum:'',banner:false,chrome:false,title:'',showTitle:true,lyrics:''};
 let S={...DEF};
 
 /* ---------- sprites ---------- */
@@ -763,12 +763,27 @@ function finishSync(apply=true){
 }
 
 /* ---------- files ---------- */
+async function id3(f){try{
+  const b=new Uint8Array(await f.slice(0,524288).arrayBuffer());if(b[0]!==73||b[1]!==68||b[2]!==51||b[3]<3)return{};
+  const v=b[3],syn=i=>(b[i]<<21)|(b[i+1]<<14)|(b[i+2]<<7)|b[i+3],be=i=>((b[i]<<24)|(b[i+1]<<16)|(b[i+2]<<8)|b[i+3])>>>0;
+  let i=10;const end=Math.min(b.length,10+syn(6));if(b[5]&64)i+=v===4?syn(10):be(10)+4;
+  const out={};
+  while(i+10<end){const id=String.fromCharCode(b[i],b[i+1],b[i+2],b[i+3]);if(!/^[A-Z0-9]{4}$/.test(id))break;
+    const sz=v===4?syn(i+4):be(i+4);const d=b.subarray(i+11,i+10+sz),enc=b[i+10];
+    if(id==='TIT2'||id==='TPE1'||id==='TALB'){let cs=enc===3?'utf-8':enc===0?'latin1':(enc===2||(d[0]===254&&d[1]===255))?'utf-16be':'utf-16le';
+      out[id]=new TextDecoder(cs).decode(d).replace(/^\uFEFF/,'').replace(/\0/g,' ').trim()}
+    i+=10+sz}
+  return out}catch(e){return{}}}
 function guessFromName(n){n=n.replace(/\.[^.]+$/,'').replace(/[\[(][^\])]*[\])]/g,'').replace(/_/g,' ').trim();const i=n.indexOf(' - ');
   const a=i>0?n.slice(0,i).trim():'',t=(i>0?n.slice(i+3):n).replace(/^\d+[\s.-]+/,'').trim();
-  if(a){S.qArtist=a;$('qArtist').value=a}if(t){S.qTitle=t;$('qTitle').value=t}save()}
-async function autoFind(){try{if(!canLook()||S.lyrics!==DEF.lyrics&&S.lyrics.trim())return;if(!STANDALONE&&await DK.permissions.state('full-access')!=='granted')return;
+  return{a,t}}
+function setSong(a,t,al){S.qArtist=a||'';$('qArtist').value=S.qArtist;S.qTitle=t||'';$('qTitle').value=S.qTitle;S.qAlbum=al||'';
+  if(a&&(!S.band||S.autoBT)){S.band=a;$('band').value=a}if(t&&(!S.title||S.autoBT)){S.title=t;$('title').value=t}if(a||t)S.autoBT=true;LC.clear();save()}
+async function autoFind(){try{if(!canLook()||(S.lyrics.trim()&&S.lyrSrc!=='lrclib'))return;if(!STANDALONE&&await DK.permissions.state('full-access')!=='granted')return;
   await new Promise(r=>{if(isFinite(audio.duration))r();else audio.addEventListener('loadedmetadata',r,{once:true})});findLyrics(true)}catch(e){}}
-function loadAudio(f){if(!f)return;guessFromName(f.name);setTimeout(autoFind,0);audio.src=URL.createObjectURL(f);hasAudio=true;clock.playing=false;audio.load();$('audName').textContent='Loaded: '+f.name;$('srcNote').textContent='Song loaded: the scene now moves with the music.';setPlayUI();expInfo()}
+async function loadAudio(f){if(!f)return;
+  const g=guessFromName(f.name),tg=await id3(f);
+  setSong(tg.TPE1||g.a,tg.TIT2||g.t,tg.TALB);setTimeout(autoFind,0);audio.src=URL.createObjectURL(f);hasAudio=true;clock.playing=false;audio.load();$('audName').textContent='Loaded: '+f.name;$('srcNote').textContent=canLook()?'Song loaded. Looking up its lyrics…':'Song loaded. To get its lyrics, open the Lyrics tab.';setPlayUI();expInfo()}
 function loadImage(f){if(!f)return;const img=new Image();img.onload=()=>{coverImg=img;$('imgName').textContent='Loaded: '+f.name;for(const k in scState)if(k==='cover'||k==='viz'||k==='blaze')delete scState[k];['cover','viz','blaze'].forEach(drawThumb)};img.src=URL.createObjectURL(f)}
 $('audIn').addEventListener('change',e=>loadAudio(e.target.files[0]));
 $('logoIn').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const img=new Image();img.onload=()=>{logoImg=img;$('logoName').textContent='Logo loaded: '+f.name;$('logoClear').hidden=false;if(!S.banner){S.banner=true;$('banner').checked=true;onChange('banner')}};img.src=URL.createObjectURL(f)});
@@ -801,8 +816,8 @@ async function findLyrics(auto){
   try{
     const dur=hasAudio&&isFinite(audio.duration)?audio.duration:null;
     let exact=null;
-    if(ar&&dur){try{const r=(await getJson('https://lrclib.net/api/get?artist_name='+encodeURIComponent(ar)+'&track_name='+encodeURIComponent(ti)+'&duration='+Math.round(dur)))||null;if(r&&r.id&&r.syncedLyrics)exact=r}catch(e){}}
-    if(exact){foundList=[exact];useFound(0);$('findMsg').textContent='Found timed lyrics that match your song’s length. Wrong version? Press Find lyrics again to pick another.';foundList=[];if(auto)return}
+    if(ar&&dur){try{const r=(await getJson('https://lrclib.net/api/get?artist_name='+encodeURIComponent(ar)+'&track_name='+encodeURIComponent(ti)+(S.qAlbum?'&album_name='+encodeURIComponent(S.qAlbum):'')+'&duration='+Math.round(dur)))||null;if(r&&r.id&&r.syncedLyrics)exact=r}catch(e){}}
+    if(exact){foundList=[exact];useFound(0);$('srcNote').textContent='Timed lyrics found on LRCLIB and loaded. Press play to check them.';$('findMsg').textContent='Found timed lyrics that match your song’s length. Wrong version? Press Find lyrics again to pick another.';foundList=[];if(auto)return}
     const q='https://lrclib.net/api/search?track_name='+encodeURIComponent(ti)+(ar?'&artist_name='+encodeURIComponent(ar):'');
     let res=await getJson(q);
     if(!Array.isArray(res))res=[];
@@ -810,6 +825,8 @@ async function findLyrics(auto){
     res.sort((a,b)=>(!!b.syncedLyrics-!!a.syncedLyrics)||(dur?Math.abs((a.duration||0)-dur)-Math.abs((b.duration||0)-dur):0));
     foundList=res.slice(0,8);
     if(exact)foundList=foundList.filter(r=>r.id!==exact.id);
+    if(auto&&!exact){$('srcNote').textContent=foundList.length?'No exact match for this recording. Open the Lyrics tab and pick a version.':'No lyrics found automatically. Open the Lyrics tab to search, or paste them in.'}
+    if(auto&&!exact&&foundList.length===1&&foundList[0].syncedLyrics){useFound(0);$('srcNote').textContent='Timed lyrics found on LRCLIB and loaded. Press play to check them.';return}
     if(!foundList.length){if(exact)return;msg.textContent='Nothing found. Check the spelling, or try just the song title with the artist box empty.';return}
     if(!exact)msg.textContent=dur?'Pick a version. The closest length to your song file is first.':'Pick a version. Timed ones are first.';
     const box=$('found');
@@ -818,16 +835,16 @@ async function findLyrics(auto){
       const sm=document.createElement('span');sm.textContent=[r.albumName,r.duration?fmt(r.duration):''].filter(Boolean).join(' · ')+' · ';
       const tm=document.createElement('span');tm.className='tm';tm.textContent=r.syncedLyrics?'timed':'words only, not timed';
       b.append(h,sm,tm);b.addEventListener('click',()=>useFound(i));box.append(b)});
-  }catch(e){const m=String(e.message||e);
+  }catch(e){const m=String(e.message||e);if(auto)$('srcNote').textContent='Could not reach LRCLIB. Open the Lyrics tab to try again.';
     msg.textContent=m.startsWith('EPERM')?'The app needs full access to go online. Allow it when it asks, then press Find lyrics again.'
       :m.startsWith('ENOENT')?'This computer has no curl program, which the app uses to reach LRCLIB.'
       :'Could not reach LRCLIB: '+m.slice(0,140);}
   finally{$('findBtn').disabled=false}
 }
 function useFound(i){const r=foundList[i];if(!r)return;
-  S.lyrics=r.syncedLyrics||r.plainLyrics;$('lyrics').value=S.lyrics;onChange('lyrics');
-  if(r.artistName&&S.band===DEF.band){S.band=r.artistName;$('band').value=S.band}
-  if(r.trackName&&S.title===DEF.title){S.title=r.trackName;$('title').value=S.title}
+  S.lyrics=r.syncedLyrics||r.plainLyrics;$('lyrics').value=S.lyrics;onChange('lyrics');S.lyrSrc='lrclib';
+  if(r.artistName&&(!S.band||S.autoBT)){S.band=r.artistName;$('band').value=S.band}
+  if(r.trackName&&(!S.title||S.autoBT)){S.title=r.trackName;$('title').value=S.title}LC.clear();
   save();$('found').textContent='';
   $('findMsg').textContent=r.syncedLyrics?'Timed lyrics loaded. If they run a little early or late against your song, use the 0.5 s buttons below.':'These lyrics have no timing. Load your song and use Tap to sync.'}
 function shiftTimes(d){S.lyrics=$('lyrics').value.replace(/\[(\d+):(\d+(?:\.\d+)?)\]/g,(m,a,b)=>`[${lrc(Math.max(0,+a*60+ +b+d))}]`);$('lyrics').value=S.lyrics;onChange('lyrics')}
@@ -846,7 +863,8 @@ async function deskUI(){
 /* ---------- UI ---------- */
 function save(){try{localStorage.setItem('metal-lyric-video',JSON.stringify(S))}catch(e){}}
 function onChange(k){
-  if(k==='lyrics')lines=parse(S.lyrics);
+  if(k==='band'||k==='title')S.autoBT=false;
+  if(k==='lyrics'){lines=parse(S.lyrics);S.lyrSrc=''}
   if(k==='aspect'||k==='res')setSize();
   if(['font','size','upper','pos','banner'].includes(k))LC.clear();
   save();
@@ -896,7 +914,8 @@ addEventListener('keydown',e=>{
 
 function start(d){
   let saved=null;try{saved=JSON.parse(localStorage.getItem('metal-lyric-video')||'null')}catch(e){}
-  S={...DEF,...(saved||{}),...((d&&d.S)||{})};if(!SCENES.some(x=>x[0]===S.scene))S.scene='blaze';
+  S={...DEF,...(saved||{}),...((d&&d.S)||{})};
+  if(S.lyrics===OLD_SAMPLE)S.lyrics='';if(S.band==='Iron Hollow')S.band='';if(S.title==='Steel Over Ashes')S.title='';if(!SCENES.some(x=>x[0]===S.scene))S.scene='blaze';
   lines=parse(S.lyrics);buildUI();setSize();setPlayUI();
   requestAnimationFrame(frame);
   const fl=FONTS.map(f=>document.fonts.load(`${f.w||400} 40px "${f.n}"`)).concat(document.fonts.load('40px "Noto Sans Runic"','ᚠ'));
